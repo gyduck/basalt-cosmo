@@ -13,7 +13,7 @@
 | M3 | 引擎生命周期(spawn/stop/restart、相位)+ 看门狗 + 引擎版本解析(含发布后缀) | ✅ 完成 | tests/test_engine.py 17 项通过(全量 59 项) |
 | M4 | 引擎管理 API(list/check/activate/remove/repair/import/reveal)+ 缺环境自动修复 | ✅ 完成 | tests/test_engine_manage.py 21 项通过(全量 80 项) |
 | M5 | Web UI 七页骨架 + i18n 机制(四语+跟随系统+往返稳定) | ✅ 完成 | tests/test_i18n.py 9 项通过(全量 89 项) |
-| M6 | 模型/对话/监测 API 与页面 | ⏳ 未开始 | — |
+| M6 | 模型/对话/监测 API 与页面 | ✅ 完成 | tests/test_m6.py 17 项通过(全量 106 项) |
 | M7 | 验收测试套件(镜像规格 §9) | ⏳ 未开始 | — |
 
 ## 已完成设计决策(规格未明确处,自行定义并记录)
@@ -36,6 +36,7 @@
 16. **内置候选源(A2)**:BUILTIN_SOURCES 首项为本项目自有源 `https://tephra-project.github.io/engines/manifest.json`(manifest 形态 {latest,url});其余留空由用户填。engine_repo 为 owner/repo 时按 GitHub releases/latest 解析。已写入 README。
 17. **i18n 落地(§8)**:zh-CN 为源文;词典维护于 `tephra/i18n.py`(测试对象),服务器以 GET /i18n-data.js 动态输出同一份数据给前端,保证测试与运行时一致。DOM 观察器带源文记忆(WeakMap)与值比较循环防护;切换语言即时生效并经 /api/settings 持久化;locale=system 时按浏览器语言映射(zh→zh-CN/zh-TW,ja→ja,其余→en)。技术标识(品牌名/auto/light/dark/locale 标签)白名单不译。
 18. **M5 范围**:七页为骨架级渲染(概览/引擎/模型/设置已接真实 API;运行/对话/监测的推理与硬件数据在 M6 接)。
+19. **M6 落地细节**:模型包=models_dirs 下的一级子目录;pick 同时写 auto_model 与 last_model;import=把目标目录的父目录追加进 models_dirs(权重不搬动)。chat 经 http://host:port/v1/chat/completions 转发,附 Bearer api_key,返回 reply+latency_seconds,引擎未 loaded 时 409。hw:nvidia-smi CSV 解析(容忍短行/多列),RAM 走 Windows API,磁盘走 shutil,峰值仅存内存;units=f 转华氏;不可用项带 reason。引擎 stdout/stderr 落 data/logs/engine.log,GET /api/logs?after=N 返回增量。
 
 ## 规格疑问清单(留给规格维护者)
 
@@ -50,6 +51,6 @@
 
 ## 下一会话接续点
 
-- M2–M5 已完成:89 项测试通过,已提交。
-- M6 计划:`tephra/models_manage.py`(list/pick/import)、`tephra/chat.py`(经引擎推理+延迟统计)、`tephra/hw.py`(传感器解析/峰值/°C-°F)、日志增量(引擎输出落 data/logs/,GET /api/logs?after=N)、监测页接 /api/hw;对应测试。
+- M2–M6 已完成:106 项测试通过,已提交。
+- M7 计划:`tests/test_acceptance.py` 镜像规格 §9(引擎监测解析、传感器/PCIe 解析与降级、功耗积分与峰值、单实例、自启登记、窗口几何记忆、外部工具配置、自检、打包验证等价物);配套落地:单实例锁(data/launcher.lock)、开机自启登记(Startup 文件夹)、能耗积分(hw)、外部工具配置(data/external_tools.json + /api/tools)。
 - 每里程碑结束:跑全量测试 → git commit(本地)→ 更新本文件。

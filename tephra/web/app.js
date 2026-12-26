@@ -26,6 +26,8 @@
       links[j].classList.toggle("active", links[j].getAttribute("data-page") === name);
     }
     if (name === "engines") refreshEngines();
+    if (name === "models") refreshModels();
+    if (name === "monitor") pollMonitor();
   }
 
   function currentPage() {
@@ -126,22 +128,81 @@
   }
 
   // ---------------------------------------------------------------- models
-  function renderModels(state) {
-    var list = $("model-list");
-    if (!list) return;
-    list.textContent = "";
-    var models = state.models || [];
-    if (!models.length) {
-      var empty = document.createElement("li");
-      empty.textContent = t("暂无模型");
-      list.appendChild(empty);
-      return;
-    }
-    for (var i = 0; i < models.length; i++) {
-      var row = document.createElement("li");
-      row.textContent = models[i].name;
-      list.appendChild(row);
-    }
+  function refreshModels() {
+    api("GET", "/api/models").then(function (view) {
+      var list = $("model-list");
+      if (!list) return;
+      list.textContent = "";
+      var packages = view.packages || [];
+      if (!packages.length) {
+        var empty = document.createElement("li");
+        empty.textContent = t("暂无模型");
+        list.appendChild(empty);
+        return;
+      }
+      for (var i = 0; i < packages.length; i++) {
+        (function (item) {
+          var row = document.createElement("li");
+          var label = document.createElement("span");
+          label.textContent = item.name + (item.current ? " *" : "");
+          var pick = document.createElement("button");
+          pick.type = "button";
+          pick.textContent = t("设为当前");
+          pick.addEventListener("click", function () {
+            api("POST", "/api/models/pick", { path: item.path })
+              .then(refreshModels);
+          });
+          row.appendChild(label);
+          row.appendChild(pick);
+          list.appendChild(row);
+        })(packages[i]);
+      }
+    }).catch(function () { /* ignore */ });
+  }
+
+  // ------------------------------------------------------------- monitor
+  var monitorUnits = "c";
+
+  function pollMonitor() {
+    api("GET", "/api/hw?units=" + monitorUnits).then(function (snap) {
+      var out = $("monitor-out");
+      if (!out) return;
+      var lines = [];
+      var gpus = (snap.gpu || {}).gpus || [];
+      for (var i = 0; i < gpus.length; i++) {
+        var gpu = gpus[i];
+        lines.push((gpu.name || "gpu") + ": " +
+          (gpu.temperature_c == null ? "?" : gpu.temperature_c) +
+          (monitorUnits === "f" ? "F" : "C") + " / " +
+          (gpu.power_draw_w == null ? "?" : gpu.power_draw_w) + "W" +
+          (gpu.memory_used_mib == null ? "" :
+            " / " + gpu.memory_used_mib + "MiB"));
+      }
+      var memory = snap.memory || {};
+      if (memory.available) {
+        lines.push("mem: " + memory.used_mib + "/" + memory.total_mib + " MiB");
+      }
+      var disk = snap.disk || {};
+      if (disk.available) {
+        lines.push("disk: " + disk.used_pct + "%");
+      }
+      var unavailable = snap.unavailable || [];
+      for (var j = 0; j < unavailable.length; j++) {
+        lines.push(unavailable[j].item + ": " + unavailable[j].reason);
+      }
+      out.textContent = lines.length ? lines.join("\n") : "—";
+    }).catch(function () { /* ignore */ });
+  }
+
+  function wireMonitor() {
+    var celsius = $("mon-celsius");
+    var fahrenheit = $("mon-fahrenheit");
+    if (celsius) celsius.addEventListener("click", function () {
+      monitorUnits = "c"; pollMonitor();
+    });
+    if (fahrenheit) fahrenheit.addEventListener("click", function () {
+      monitorUnits = "f"; pollMonitor();
+    });
   }
 
   // ----------------------------------------------------------- lifecycle
@@ -293,13 +354,12 @@
     wireSession();
     loadSettingsForm();
     refreshSession();
+    wireMonitor();
     showPage(currentPage());
     pollState();
     pollTimer = setInterval(function () {
       pollState();
-      if (currentPage() === "models" && window.TEPHRA_STATE) {
-        renderModels(window.TEPHRA_STATE);
-      }
+      if (currentPage() === "monitor") pollMonitor();
     }, 2000);
   }
 

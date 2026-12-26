@@ -55,6 +55,7 @@ class EngineController:
         self.engine_dir: Optional[str] = None
         self.version: Optional[str] = None
         self.error: Optional[str] = None
+        self.log_file = None
 
     # -------------------------------------------------------------- status
     def status(self) -> dict:
@@ -122,10 +123,11 @@ class EngineController:
         self.version = version
         self.error = None
         self.phase = "starting"
+        self.log_file = self._open_log()
         try:
             self.process = subprocess.Popen(
                 command, cwd=directory,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                stdout=self.log_file, stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL)
         except OSError as exc:
             self.phase = "error"
@@ -175,6 +177,12 @@ class EngineController:
                 pass
         self.phase = "idle"
         self.error = None
+        if self.log_file is not None:
+            try:
+                self.log_file.close()
+            except OSError:
+                pass
+            self.log_file = None
         return {"ok": True, "message": "engine stopped"}
 
     def restart(self) -> dict:
@@ -182,6 +190,28 @@ class EngineController:
         started = self.start()
         return {"ok": started.get("ok", False),
                 "message": "restart: %s" % started.get("message", "?")}
+
+    # ---------------------------------------------------------------- logs
+    @property
+    def log_path(self) -> str:
+        return os.path.join(self.app.data_dir, "logs", "engine.log")
+
+    def _open_log(self):
+        directory = os.path.dirname(self.log_path)
+        os.makedirs(directory, exist_ok=True)
+        return open(self.log_path, "ab")
+
+    def read_logs(self, after: int = 0) -> dict:
+        """Incremental engine log view: everything after line index."""
+        try:
+            with open(self.log_path, "r", encoding="utf-8",
+                      errors="replace") as fh:
+                lines = fh.read().splitlines()
+        except OSError:
+            lines = []
+        start = max(0, int(after))
+        return {"lines": lines[start:], "total": len(lines),
+                "path": self.log_path}
 
     def _reap(self) -> None:
         if self.process is None:

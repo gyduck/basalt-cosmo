@@ -18,8 +18,11 @@ import time
 from typing import Optional
 
 from .api import CoreApi
+from .chat import ChatService
 from .engine_control import EngineController
 from .engine_manage import EngineManager, FixManager
+from .hw import HardwareSampler
+from .models_manage import ModelManager
 from .session import SessionManager
 from .settings_store import SettingsStore
 from .watchdog import Watchdog
@@ -45,6 +48,9 @@ class TephraApp:
         self.engine = EngineController(self)
         self.engines = EngineManager(self)
         self.fixes = FixManager(self)
+        self.models = ModelManager(self)
+        self.chat = ChatService(self)
+        self.hw = HardwareSampler(self)
         self.watchdog = None
         self.last_heartbeat: Optional[float] = None
         self.window_open: Optional[bool] = None

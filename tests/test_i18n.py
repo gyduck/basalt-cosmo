@@ -24,8 +24,10 @@ WEB_DIR = os.path.join(os.path.dirname(os.path.dirname(
 # Technical strings that intentionally stay untranslated.
 # Technical strings that intentionally stay untranslated: brand, theme and
 # locale identifiers are standard tags, not prose.
+# Technical strings that intentionally stay untranslated: brand, theme and
+# locale identifiers are standard tags, not prose.
 WHITELIST = {"Tephra", "auto", "light", "dark", "zh-CN", "zh-TW",
-             "en", "ja", "\u2014", ""}
+             "en", "ja", "\u2014", "\u00b0C", "\u00b0F", ""}
 
 
 def visible_strings(html: str) -> set:
