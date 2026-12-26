@@ -1,0 +1,123 @@
+"""Assembly layer: wires store, sessions, engine status and the HTTP service.
+
+TephraApp owns the runtime objects of one launcher instance and exposes the
+pieces the API and the (future) watchdog need: the settings store, the
+session manager, an engine status holder, heartbeat bookkeeping and the
+resolved service mode. The service mode follows maintenance answer A3:
+
+  * "window"   -- a windowed console form (edge/browser/webview);
+  * "web"      -- pure web serving, no window of its own;
+  * "headless" -- started with --no-window / --keep-alive; the watchdog
+                 stays disabled and missing heartbeats never retire us.
+"""
+
+from __future__ import annotations
+
+import os
+import time
+from typing import Optional
+
+from .api import CoreApi
+from .session import SessionManager
+from .settings_store import SettingsStore
+from .webserver import TephraHttpService, TephraServer
+
+WINDOW_MODES = ("edge", "browser", "window")
+
+
+def derive_service_mode(window_mode: str) -> str:
+    """Map a window_mode setting onto the A3 run-mode vocabulary."""
+    return "window" if window_mode in WINDOW_MODES else "web"
+
+
+class IdleEngine:
+    """Placeholder engine holder used until milestone 3 wires real control.
+
+    Reports a permanently idle engine so /api/state stays well-formed.
+    """
+
+    def status(self) -> dict:
+        return {"phase": "idle", "version": None, "pid": None, "port": None}
+
+    def start(self) -> dict:
+        return {"ok": False, "message": "engine control arrives in M3"}
+
+    def stop(self) -> dict:
+        return {"ok": False, "message": "engine control arrives in M3"}
+
+    def restart(self) -> dict:
+        return {"ok": False, "message": "engine control arrives in M3"}
+
+
+class TephraApp:
+    def __init__(self, data_dir: str, ui_dir: Optional[str] = None,
+                 service_mode: Optional[str] = None):
+        self.data_dir = os.path.abspath(data_dir)
+        os.makedirs(self.data_dir, exist_ok=True)
+        self.settings = SettingsStore(os.path.join(self.data_dir, "settings.json"))
+        self.sessions = SessionManager(
+            os.path.join(self.data_dir, "auth.json"),
+            settings_getter=self.settings.get)
+        self.engine = IdleEngine()
+        self.last_heartbeat: Optional[float] = None
+        self.window_open: Optional[bool] = None
+        if service_mode in ("window", "web", "headless"):
+            self.service_mode = service_mode
+        elif service_mode is None:
+            self.service_mode = derive_service_mode(
+                str(self.settings.get("window_mode")))
+        else:
+            raise ValueError("service_mode must be window, web or headless")
+        self.service = TephraHttpService(static_dir=ui_dir)
+        CoreApi(self.service, self)
+        self._server: Optional[TephraServer] = None
+
+    # ------------------------------------------------------------- heartbeat
+    def note_heartbeat(self, window_open: Optional[bool]) -> None:
+        self.last_heartbeat = time.monotonic()
+        if isinstance(window_open, bool):
+            self.window_open = window_open
+
+    def heartbeat_age(self) -> Optional[float]:
+        if self.last_heartbeat is None:
+            return None
+        return time.monotonic() - self.last_heartbeat
+
+    # ---------------------------------------------------------------- engine
+    def engine_status(self) -> dict:
+        """Current engine phase snapshot, whatever holds control now."""
+        return self.engine.status()
+
+    # ---------------------------------------------------------------- models
+    def list_model_packages(self) -> list:
+        """Enumerate model packages found under the configured folders.
+
+        Every immediate subdirectory of every configured models_dirs entry is
+        treated as one model package. Missing directories are skipped.
+        """
+        found = []
+        for root in self.settings.get("models_dirs"):
+            if not os.path.isdir(root):
+                continue
+            try:
+                names = sorted(os.listdir(root))
+            except OSError:
+                continue
+            for name in names:
+                full = os.path.join(root, name)
+                if os.path.isdir(full):
+                    found.append({"name": name, "path": full})
+        return found
+
+    # ---------------------------------------------------------------- server
+    def start(self, host: str = "127.0.0.1", port: Optional[int] = None) -> TephraServer:
+        if self._server is not None:
+            return self._server
+        chosen = port if port is not None else int(self.settings.get("ui_port"))
+        self._server = TephraServer(self.service, host=host, port=chosen)
+        return self._server
+
+    def stop(self) -> None:
+        if self._server is not None:
+            self._server.stop()
+            self._server = None

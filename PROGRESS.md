@@ -9,7 +9,7 @@
 |---|---|---|---|
 | M0 | 项目骨架、LICENSE(MIT)、git 本地初始化、PROGRESS.md | ✅ 完成 | — |
 | M1 | 配置 schema + JSON 存储 + 校验(类型/枚举/边界/保护键/脱敏/损坏恢复) | ✅ 完成 | tests/test_settings.py 21 项通过 |
-| M2 | HTTP 服务 + 核心 API(/api/state、/api/settings、/api/heartbeat、/api/session)+ 静态资源服务 | 🔄 进行中 | — |
+| M2 | HTTP 服务 + 核心 API(/api/state、/api/settings、/api/heartbeat、/api/session)+ 静态资源服务 | ✅ 完成 | tests/test_api.py 21 项通过(全量 42 项) |
 | M3 | 引擎生命周期(spawn/stop/restart、相位)+ 看门狗 + 引擎版本解析(含发布后缀) | ⏳ 未开始 | — |
 | M4 | 引擎管理 API(list/check/activate/remove/repair/import/reveal)+ 缺环境自动修复 | ⏳ 未开始 | — |
 | M5 | Web UI 七页骨架 + i18n 机制(四语+跟随系统+往返稳定) | ⏳ 未开始 | — |
@@ -26,6 +26,9 @@
 6. **枚举取值域**:locale ∈ {system, zh-CN, zh-TW, en, ja}(system 即跟随系统);vision ∈ {off, dynamic, on};ple_io ∈ {ram, disk};model_source ∈ {huggingface, modelscope};theme ∈ {auto, light, dark};window_mode ∈ {edge, browser, window};window_close_action ∈ {ask, minimize, exit}。
 7. **引擎可执行约定**(规格未指明引擎文件名):版本目录内优先 `engine.exe`(Windows),其次 `engine.py`(以 settings.python 启动,便于测试用假引擎)。spawn 参数约定:`--port <引擎端口>` 等;细节在 M3 固化。
 8. **数据目录**:默认 `<项目根>/data/`(settings.json、auth.json、logs/),`--data-dir` 可覆盖;符合规格 §2『启动器旁的工作区目录』。
+9. **M2 落地细节**:HTTP 服务用标准库 `http.server`(ThreadingHTTPServer + 自研路由),遵守 README『无第三方运行时依赖』;静态挂载带路径穿越防护,目录回落 index.html;`/api/*` 未命中返回 JSON 404。
+10. **登录首跑语义**:auth.json 无口令时,首次 login 的任意非空口令即设为账户口令(password_set 由此变真);口令以盐+SHA-256 摘要存储。会话令牌仅存内存,重启即需重新登录。
+11. **运行模式(A3)**:`--no-window`/`--keep-alive` → headless(看门狗禁用);否则由 window_mode 推导(edge/browser/window → window,其余 → web);模式在 /api/state 的 console.mode 显式暴露,便于测试断言。
 
 ## 规格疑问清单(留给规格维护者)
 
@@ -36,9 +39,10 @@
 5. 引擎进程就绪判据未规定。现拟:spawn 后轮询引擎端口 TCP 可连即 `loaded`,超时(常量 60s)或进程早亡即 `error`。可否?
 6. `vision`/`ple_io` 等取值域为自定义枚举(见设计决策 6);若上游另有合法值(如 vision=force),请补充。
 7. 版本后缀比较规则(§6『含发布后缀』)未给定义。现拟 semver 风格:数字核逐段比较;无后缀 > 有后缀;后缀按块比较(数字块按数值、字母块按字典序、数字块 precedence 低于字母块;等长前缀下块多者大)。请确认或给出上游实测期望。
+8. 除 /api/session 外的端点是否要求登录态?现拟:核心 API 不强制鉴权(局域网访问码属 §4 的 GET/POST /api/web,留待 M4 实现并决定是否全局强制)。请确认。
 
 ## 下一会话接续点
 
-- M2 进行中:`tephra/webserver.py`(路由 + 静态服务)、`tephra/api.py`(核心 API)、`tephra/session.py`(登录态)、`tephra/app.py`(装配)与 tests/test_api.py。
-- M3 计划:`tephra/engine_versions.py`、`tephra/engine_control.py`、`tephra/watchdog.py` 与对应测试;假引擎用 `engine.py` 约定落盘测试。
+- M2 已完成:webserver.py / api.py / session.py / app.py / __main__.py / tests/test_api.py 全部落地,42 项测试通过,已提交。
+- M3 计划:`tephra/engine_versions.py`(版本目录解析+后缀比较)、`tephra/engine_control.py`(spawn/stop/restart、相位机、就绪判据=端口 TCP 可连、60s 超时)、`tephra/watchdog.py`(A3 三模式)与对应测试;假引擎用 `engine.py` 约定落盘测试。
 - 每里程碑结束:跑全量测试 → git commit(本地)→ 更新本文件。
