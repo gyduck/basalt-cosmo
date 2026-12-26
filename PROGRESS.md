@@ -32,6 +32,7 @@
 | F3 | §13 A6:Win32 电池读取(可选扩展) | ✅ 完成 | tests/test_battery.py 4 项通过(全量 158 项) |
 | F4 | i18n 补强:观察器纯逻辑测试 + /i18n-data.js 一致性 | ✅ 完成 | tests/test_i18n_observer.py 3 项通过 + Node 观察器 harness(全量 161 项) |
 | F5 | 同步 fork 线最新 UI 功能:按钮颜色自定义(accent_color)+ 监测卡片自定义九张卡(monitor_order/monitor_hidden)+ 方形圆角监测卡 | ✅ 完成 | tests/test_ui_customize.py 17 项通过 + Node 卡片自定义 harness(全量 178 项) |
+| F6 | 监测图表集成 + 指标归属审计:九卡内容自适应高度(规格 §3 Plan B)、sparkline 接线、图表调色板、i18n 占位(654cd2b);Node harness + tests/test_monitor_charts.py(38de352);/api/hw 与引擎自报指标逐字段归属审计 AUDIT-metric-cards.md(本 checkpoint) | ✅ 完成 | tests/test_monitor_charts.py 6 项通过 + Node 图表 harness(全量 184 项) |
 
 ## 已完成设计决策(规格未明确处,自行定义并记录)
 
@@ -65,6 +66,10 @@
 (b) 监测卡:九张卡(CPU 占用/温度/内存/磁盘/GPU 负载/GPU 显存/PCIe 链路/网络/功耗)统一方形圆角(aspect-ratio 1/1、14px 圆角、四列等宽网格,窄屏降为两列/一列);隐藏经 display:none、排序经 style.order,持久化 monitor_order/monitor_hidden。数据全部取本机 /api/hw,为此扩展采样:CPU 占用=GetSystemTimes 两次读数的 idle/busy 比(首采样带 reason)、NIC 吞吐=GetIfTable 累计计数差分(首采样带 reason)、GPU 负载=nvidia-smi 增列 utilization.gpu;取不到的指标按 fork 降级模式显示「无数据: reason」(CPU 温度/CPU 功耗无传感器来源、首采样等待、nvidia-smi 缺失等)。
 (c) 与 fork 最新形态的一处已知差异:fork 在 38ab33b 后把方形卡改为「行内自适应高度」,本实现按任务与规格 §3 的显式表述保留 aspect-ratio 1/1 方形。
 (d) i18n:新增 28 条源文词条×三语;动态分段文案的标签段必须与词典键完全一致(尾随空格会破坏匹配),间距一律放入 data-no-translate 段。测试总数 178(161+17)。
+27. **F6(监测图表集成与指标审计)落地细节**:
+(a) 自适应高度:九卡弃用 aspect-ratio 1/1,改内容自适应高度(规格 §3 Plan B;四列等宽网格、圆角与 monitor_order/monitor_hidden 持久化保留)——化解设计决策 26(c) 记录的一处已知差异(fork 于 38ab33b 后把方形卡改为行内自适应高度)。
+(b) 九卡 sparkline:monitor-charts.js 以可注入工厂 createMonitorCharts 提供(canvasFor/translate/colorFor/unitFor 注入点),每卡 canvas 绘制滚动采样历史;首采样前或降级时绘制占位「等待采样…」(四语词典收录);配色读取主题变量 --chart-1..3(亮/暗各三色)并回落模块调色板;单位切换(°C/°F)重置历史,避免混标度线。app.js feedMonitorCharts 以与卡片主值一致的口径逐卡喂样。
+(c) 指标归属审计:AUDIT-metric-cards.md —— /api/hw 全部字段与引擎自报指标(/api/chat stats 中转;/api/engine-stats 不存在)逐字段标注 有卡/foot-meta 标签/其他页面/无展示(附降级 reason),无展示项给出建议归属。要点:电池展示在 F5 九卡重构中被移除(唯一行为级回归,建议并入功耗卡 foot 或第十卡);prompt_tps 已中转未渲染;peaks 三键(gpu_power_w/memory_used_mib/disk_used_pct)已记忆未消费;/api/state 的 machine/console 块已取未渲染。只汇报不实现新卡。
 
 ## 规格疑问清单(留给规格维护者)
 
@@ -86,4 +91,5 @@
 - 已补齐(原留白):/api/web 独立端点(F1);运行页/对话页功能化(F2,含浏览器端实测:表单持久化、生命周期按钮、多轮对话、延迟元信息、汇总条、三语往返)。
 - 收尾四项(F1–F4)全部完成:161 项测试通过,浏览器端实测覆盖运行页/对话页/监测页/语言往返/占位符翻译。
 - F5(fork 线 UI 功能同步)完成:178 项测试通过;浏览器端实测覆盖九卡渲染与降级 reason、面板隐藏/移序/刷新恢复、accent 预设/复位/亮暗主题适配、四语往返(含面板与脚注标签)。设计决策 26 记录实现细节与对 fork 最新形态的一处已知差异(方形卡 vs 自适应高度)。
+- F6(监测图表集成 + 指标归属审计)完成:184 项测试通过(178+6);设计决策 27 记录自适应高度(Plan B)与 sparkline 实现细节,以及 AUDIT-metric-cards.md 审计要点(电池展示回归、prompt_tps 未渲染、三个峰值未消费等);审计建议归属见该文件第 3 节,留待规格维护者或后续任务决定。
 - 每里程碑结束:跑全量测试 → git commit(本地)→ 更新本文件。
