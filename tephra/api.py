@@ -5,7 +5,7 @@ These four families form the console's lifeline (CLEANROOM-SPEC.md section 4):
 /api/settings reads and writes the persisted configuration; /api/heartbeat 
 receives the UI liveness signal the watchdog consults; /api/session reports
 and steers the login state. Later milestones extend the same router with
-engine, model, chat, hardware and log endpoints.
+engine, model, chat, hardware, log and LAN console (/api/web) endpoints.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import os
 import platform
 import time
 
+from . import web_access
 from .i18n import TRANSLATIONS
 from .settings_schema import SettingsValueError
 from .webserver import ApiError, RawBytes, TephraHttpService
@@ -45,6 +46,8 @@ class CoreApi:
         service.route("POST", "/api/heartbeat", self.post_heartbeat)
         service.route("GET", "/api/session", self.get_session)
         service.route("POST", "/api/session", self.post_session)
+        service.route("GET", "/api/web", self.get_web)
+        service.route("POST", "/api/web", self.post_web)
         service.route("GET", "/i18n-data.js", self.i18n_data)
         service.route("POST", "/api/engine/start", self.engine_start)
         service.route("POST", "/api/engine/stop", self.engine_stop)
@@ -251,6 +254,15 @@ class CoreApi:
     def engine_restart(self, request):
         result = self.app.engine.restart()
         return (200 if result.get("ok") else 409), result
+
+    # ------------------------------------------------------------- /api/web
+    def get_web(self, request):
+        """LAN console summary (spec section 4, maintenance answer A7)."""
+        return 200, web_access.build_view(self.app)
+
+    def post_web(self, request):
+        """Apply web_lan/web_token and rebind the console socket (A7)."""
+        return 200, web_access.apply_request(self.app, request.json())
 
     # --------------------------------------------------------- /api/session
     def get_session(self, request):

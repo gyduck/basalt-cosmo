@@ -55,13 +55,16 @@ def main(argv=None) -> int:
     lock.acquire()  # refuses to double-open an existing instance
     app = TephraApp(data_dir, ui_dir=ui_dir, service_mode=mode)
     server = app.start(host=args.host, port=args.port)
+    server.start_background()
     if app.service_mode != "headless":
         app.attach_watchdog()
     url = "http://%s:%d/" % (server.host, server.port)
     print("tephra console: %s (mode=%s, data=%s)" % (url, app.service_mode, app.data_dir))
     sys.stdout.flush()
     try:
-        server.serve_forever()
+        # Park on the app, not on the server object: the /api/web route may
+        # replace the listening socket while the launcher runs (A7 rebind).
+        app.wait_until_stopped()
     except KeyboardInterrupt:
         pass
     finally:

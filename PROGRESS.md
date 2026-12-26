@@ -16,6 +16,15 @@
 | M6 | 模型/对话/监测 API 与页面 | ✅ 完成 | tests/test_m6.py 17 项通过(全量 106 项) |
 | M7 | 验收测试套件(镜像规格 §9) | ✅ 完成 | tests/test_acceptance.py 23 项通过(全量 129 项) |
 
+## 收尾条目(第三任,非里程碑;回应 §13 与页面补齐)
+
+| 条目 | 内容 | 状态 | 测试 |
+|---|---|---|---|
+| F1 | §13 A7:GET/POST /api/web + 套接字重绑 | ✅ 完成 | tests/test_web_access.py 15 项通过(全量 144 项) |
+| F2 | 运行页/对话页功能化 | ⏳ 进行中 | — |
+| F3 | §13 A6:Win32 电池读取(可选扩展) | ⏳ 未开始 | — |
+| F4 | i18n 补强:观察器纯逻辑测试 + /i18n-data.js 一致性 | ⏳ 未开始 | — |
+
 ## 已完成设计决策(规格未明确处,自行定义并记录)
 
 1. **配置键全集(51 个可写键)**:以黑盒观察到的运行实例键集为准(协议字段名允许复用),默认值多数沿用观察值;`password_set` 为派生只读标志(由 auth 存储是否存在口令推导),不是可写 schema 键。登录口令哈希存于独立 `data/auth.json`,不混入 settings.json。
@@ -39,6 +48,7 @@
 19. **M6 落地细节**:模型包=models_dirs 下的一级子目录;pick 同时写 auto_model 与 last_model;import=把目标目录的父目录追加进 models_dirs(权重不搬动)。chat 经 http://host:port/v1/chat/completions 转发,附 Bearer api_key,返回 reply+latency_seconds,引擎未 loaded 时 409。hw:nvidia-smi CSV 解析(容忍短行/多列),RAM 走 Windows API,磁盘走 shutil,峰值仅存内存;units=f 转华氏;不可用项带 reason。引擎 stdout/stderr 落 data/logs/engine.log,GET /api/logs?after=N 返回增量。
 20. **M7 落地细节**:单实例锁=data/launcher.lock(pid 戳;__main__ 启动即 acquire,退出 release);pid 存活探测在 Windows 用 OpenProcess+GetExitCodeProcess(**不用 os.kill**:本机实测 os.kill(自身pid,0) 之后 threading.Thread.start() 会挂死,属环境级陷阱,已写死在 pid_alive 注释)。开机自启=Startup 文件夹内 tephra.cmd(@echo off+命令行),folder_fn 可注入。能耗积分=GPU 功率对采样间隔积分(energy_mwh,首采样仅基线)。外部工具=data/external_tools.json(id/path/preset/harness,资格=path 存在;/api/tools、/api/tools/configure)。验收套件 tests/test_acceptance.py 按 §9 八条分组镜像。
 21. **release 的 Windows 细节**:锁文件须先关读句柄再 os.remove(同进程持有句柄时删除报 WinError 32)。
+22. **F1(/api/web,§13 A7)落地细节**:GET /api/web 返回 {lan, token(掩码,规则同设计决策 5), port, urls};POST /api/web {enabled, token?} 校验后经 settings store 写 web_lan/web_token,由订阅监听器触发套接字重绑——web_lan 决定绑定地址(0.0.0.0 ↔ 启动地址),ui_port 决定端口,两个键各管一维;经 /api/settings 写同键同样触发重绑。替换套接字先创建后退役旧套接字,绑定失败保留现服务并把错误记在 app.rebind_error(仅随 POST /api/web 响应外显)。web_lan=True 在下次启动时即生效。__main__ 改为停靠在 app.wait_until_stopped() 上而非单个 server 对象,重绑换 socket 不终止进程;TephraServer.stop() 对从未开始服务的实例跳过 shutdown 握手。urls 的局域网地址枚举为尽力而为(gethostbyname_ex 回落 UDP 路由探测),测试只断言回环项。
 
 ## 规格疑问清单(留给规格维护者)
 

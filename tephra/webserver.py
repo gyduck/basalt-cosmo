@@ -202,6 +202,8 @@ class TephraServer:
         self._httpd.app = service          # handler reads server.app
         self._httpd.daemon_threads = True
         self._thread: Optional[threading_mod.Thread] = None
+        self._serving = False         # serving requested or begun
+        self._serve_started = False   # serve_forever actually began
 
     @property
     def host(self) -> str:
@@ -211,17 +213,40 @@ class TephraServer:
     def port(self) -> int:
         return self._httpd.server_address[1]
 
+    @property
+    def is_serving(self) -> bool:
+        """True while serving has been requested (background or foreground)."""
+        return self._serving
+
+    @property
+    def served_in_background(self) -> bool:
+        """True when a dedicated thread runs serve_forever."""
+        return self._thread is not None
+
     def serve_forever(self) -> None:
-        self._httpd.serve_forever(poll_interval=0.2)
+        self._serving = True
+        self._serve_started = True
+        try:
+            self._httpd.serve_forever(poll_interval=0.2)
+        finally:
+            self._serving = False
 
     def start_background(self) -> None:
+        self._serving = True
+        self._serve_started = True
         self._thread = threading_mod.Thread(
             target=self.serve_forever, daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
-        self._httpd.shutdown()
+        self._serving = False
+        if self._serve_started:
+            # Wait for the serving loop to leave; safe to call this from a
+            # request thread of the very server being retired. A server
+            # that never began serving needs no shutdown handshake.
+            self._httpd.shutdown()
         self._httpd.server_close()
         if self._thread is not None:
             self._thread.join(timeout=5)
+            self._thread = None
 

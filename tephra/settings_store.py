@@ -26,6 +26,21 @@ from .settings_schema import (
 ChangeListener = Callable[[str, object], None]
 
 
+SECRET_MASK = "\u2022" * 6
+
+
+def mask_secret(value):
+    """Public-view rendering of one stored value.
+
+    A non-empty secret collapses to six bullet characters; every other
+    value -- including an empty secret -- passes through unchanged, so
+    clients can tell "unset" from "set" (PROGRESS design decision 5).
+    """
+    if isinstance(value, str) and value:
+        return SECRET_MASK
+    return value
+
+
 class SettingsStore:
     def __init__(self, path: str, on_change: Optional[ChangeListener] = None):
         self.path = os.path.abspath(path)
@@ -143,8 +158,8 @@ class SettingsStore:
         out = {}
         for name, value in self._values.items():
             spec = FIELD_BY_NAME[name]
-            if spec.secret and isinstance(value, str) and value:
-                out[name] = "\u2022" * 6
+            if spec.secret:
+                out[name] = mask_secret(value)
             else:
                 out[name] = (
                     list(value) if isinstance(value, list)
