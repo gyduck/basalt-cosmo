@@ -184,7 +184,8 @@
   }
 
   // ------------------------------------------------------------- monitor
-  // Nine equal-width cards with content-adaptive height, fed by /api/hw.
+  // Ten equal-width cards with content-adaptive height (spec section 3,
+  // F8), fed by /api/hw.
   // Metrics the sampler cannot read show the reason instead of blank
   // (the degradation mode of the fork line);
   // labels are written as source-language copy so the observer keeps
@@ -467,8 +468,8 @@
 
     // Battery: the hardware-conditional tenth card (spec section 3). The
     // render layer owns its visibility -- no battery (or a failing power
-    // status API) hides the card regardless of the persisted hidden list,
-    // while the board panel keeps the row with a hardware-gate badge.
+    // status API) hides the card regardless of the persisted hidden list;
+    // the board offers it no hide button and the drawer never collects it.
     var battery = snap.battery || {};
     batteryConditionMet = !!battery.available;
     if (battery.available) {

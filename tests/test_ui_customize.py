@@ -277,6 +277,15 @@ class EditModeStructureTests(unittest.TestCase):
         self.assertIn("hardwareManaged", app_js)
         self.assertIn("conditionFor: batteryCondition", app_js)
 
+    def test_hardware_priority_beats_the_hidden_list(self):
+        # F8-5: a hardware-managed card's visibility follows the hardware
+        # condition alone -- the persisted hidden list overrides it neither
+        # when the gate is met nor when it is not; the drawer excludes it.
+        js = read_web("card-customize.js")
+        self.assertIn("var off = isManaged(order[i])", js)
+        self.assertIn("? !conditionMet(order[i])", js)
+        self.assertIn("!isManaged(order[i])", js)
+
     def test_old_panel_rows_are_gone(self):
         js = read_web("card-customize.js")
         css = read_web("style.css")

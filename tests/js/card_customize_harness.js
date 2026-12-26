@@ -241,6 +241,7 @@ function hideButtonsOf(cardEl) {
   // the hardware condition. The check runs on its own document stub so the
   // main board's hide buttons do not leak into it.
   let netGated = true;
+  let gatedHidden = [];
   const gatedCards = {};
   ["cpu", "net"].forEach(function (id) {
     const card = makeElement("div");
@@ -261,7 +262,7 @@ function hideButtonsOf(cardEl) {
   const gatedBoard = mod.createCardBoard({
     document: gatedDoc,
     cardIds: ["cpu", "net"],
-    readState() { return { order: [], hidden: [] }; },
+    readState() { return { order: [], hidden: gatedHidden.slice() }; },
     writeState() { return Promise.resolve(); },
     labelFor(id) { return "card-" + id; },
     panelHost: gatedHost,
@@ -281,6 +282,12 @@ function hideButtonsOf(cardEl) {
   netGated = false;
   gatedBoard.applyLayout();
   check("released gate restores the managed card to visibility",
+    gatedCards["net"].style.store.display === "");
+  // The hidden list cannot override the met hardware condition either:
+  // hardware decides in both directions (F8-5 priority rule).
+  gatedHidden = ["net"];
+  gatedBoard.applyLayout();
+  check("hidden list cannot override the met hardware condition",
     gatedCards["net"].style.store.display === "");
 
   // ---- long-press drag reordering (F8) ------------------------------------

@@ -150,9 +150,14 @@ function createCardBoard(env) {
       var card = cardElement(order[i]);
       if (!card || !card.style) continue;
       card.style.order = String(i);
-      // A hardware-gated card the condition rejects stays hidden at the
-      // render layer no matter what the persisted hidden list says.
-      var off = hidden.indexOf(order[i]) >= 0 || !conditionMet(order[i]);
+      // Hardware-managed cards follow the hardware condition alone: the
+      // persisted hidden list never overrides it in either direction (spec
+      // section 3 -- the hardware gate outranks user control). Ordinary
+      // cards hide through the list; a gated card the condition rejects
+      // stays hidden no matter what the list says.
+      var off = isManaged(order[i])
+        ? !conditionMet(order[i])
+        : hidden.indexOf(order[i]) >= 0 || !conditionMet(order[i]);
       card.style.display = off ? "none" : "";
     }
   }
