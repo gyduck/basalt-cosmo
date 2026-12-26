@@ -65,7 +65,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "预填充速度": "預填充速度",
         # --- F7: overview hardware card (machine block labels) -------------
         "系统": "系統", "架构": "架構",
-        "Python": "Python", "CPU 核心": "CPU 核心",
+       "Python": "Python", "CPU 核心": "CPU 核心",
+        # --- F8: card customisation = edit mode -----------------------------
+        "完成编辑": "完成編輯",
+        "编辑模式：长按卡片可拖拽排序，点 × 隐藏；隐藏的卡片在底部抽屉还原。":
+            "編輯模式：長按卡片可拖曳排序，點 × 隱藏；隱藏的卡片在底部抽屜還原。",
     },
     "en": {
         "总览": "Overview", "引擎管理": "Engine Management",
@@ -123,7 +127,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "预填充速度": "prefill speed",
         # --- F7: overview hardware card (machine block labels) -------------
         "系统": "System", "架构": "Architecture",
-        "Python": "Python", "CPU 核心": "CPU cores",
+       "Python": "Python", "CPU 核心": "CPU cores",
+        # --- F8: card customisation = edit mode -----------------------------
+        "完成编辑": "Done editing",
+        "编辑模式：长按卡片可拖拽排序，点 × 隐藏；隐藏的卡片在底部抽屉还原。":
+            "Edit mode: hold a card to drag-reorder, tap × to hide; hidden cards are restored from the bottom drawer.",
     },
     "ja": {
         "总览": "概要", "引擎管理": "エンジン管理", "模型管理": "モデル管理",
@@ -180,7 +188,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "预填充速度": "プリフィル速度",
         # --- F7: overview hardware card (machine block labels) -------------
         "系统": "システム", "架构": "アーキテクチャ",
-        "Python": "Python", "CPU 核心": "CPUコア",
+       "Python": "Python", "CPU 核心": "CPUコア",
+        # --- F8: card customisation = edit mode -----------------------------
+        "完成编辑": "編集を終了",
+        "编辑模式：长按卡片可拖拽排序，点 × 隐藏；隐藏的卡片在底部抽屉还原。":
+            "編集モード：カードを長押しでドラッグ並び替え、× で非表示に；非表示のカードは下部ドロワーから復元します。",
     },
 }
 

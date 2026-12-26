@@ -1,16 +1,21 @@
 // Interface customization for the monitor page and the button colour (spec
-// section 3): a card board that hides, shows and re-orders the nine monitor
-// cards, and an accent control that drives the button colour variables.
+// section 3): a card board that runs the monitor page in edit mode (per-card
+// hide buttons and an explanation bar), and an accent control that drives
+// the button colour variables.
 //
-// The behaviour contract: order and hidden state live in the persisted
-// settings (monitor_order / monitor_hidden), the effective order always
-// covers every known card exactly once, and writes are serialised so that
-// two quick gestures can never compute from stale state and clobber each
-// other.
+// The behaviour contract (spec section 3, "card customisation = edit mode"):
+// order and hidden state live in the persisted settings (monitor_order /
+// monitor_hidden), the effective order always covers every known card exactly
+// once, and writes are serialised so that two quick gestures can never
+// compute from stale state and clobber each other. The "Customise cards"
+// button toggles edit mode; in edit mode every card carries a top-left hide
+// button, hardware-managed cards (the battery) follow their hardware
+// condition instead of user control, and the old panel rows are replaced by
+// the explanation bar.
 //
 // Both factories are injectable -- the page supplies window/document plus
 // read/write callbacks, the Node harness supplies stubs -- which is how the
-// layout and panel logic is exercised at module level without a browser.
+// layout and edit-mode logic is exercised at module level without a browser.
 function shadeTowardBlack(hex, amount) {
   // Remove `amount` (0..1) of every colour channel; used to derive the
   // hover shade from a custom button colour.
@@ -29,7 +34,7 @@ var ACCENT_VARIABLES = ["--btn-bg", "--btn-line", "--btn-bg-hover", "--btn-fg"];
 var HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 // --------------------------------------------------------------------------
-// Monitor card board: panel with per-card show/hide and up/down moves.
+// Monitor card board: edit mode with per-card hide buttons.
 function createCardBoard(env) {
   "use strict";
   var doc = env.document;
@@ -37,9 +42,19 @@ function createCardBoard(env) {
   var readState = env.readState;         // () -> { order: [], hidden: [] }
   var writeState = env.writeState;       // (order, hidden) -> Promise
   var labelFor = env.labelFor || function (id) { return id; };
-  var panelHost = env.panelHost || null;
+  var panelHost = env.panelHost || null;     // edit-mode explanation bar
   var toggleButton = env.toggleButton || null;
+  var gridHost = env.gridHost || null;       // carries the is-editing class
   var conditionFor = env.conditionFor || null; // (id) -> bool, hardware gate
+  var hardwareManaged = env.hardwareManaged || null; // (id) -> bool
+
+  // Edit-mode copy lives here so the dictionaries can pin every string.
+  var LABEL_EDIT = "\u81ea\u5b9a\u4e49\u5361\u7247";   // 自定义卡片
+  var LABEL_DONE = "\u5b8c\u6210\u7f16\u8f91";         // 完成编辑
+  var EDIT_HINT = "\u7f16\u8f91\u6a21\u5f0f\uff1a\u957f\u6309\u5361\u7247\u53ef\u62d6\u62fd\u6392\u5e8f\uff0c" +
+    "\u70b9 \u00d7 \u9690\u85cf\uff1b\u9690\u85cf\u7684\u5361\u7247\u5728\u5e95\u90e8\u62bd\u5c49\u8fd8\u539f\u3002";
+  // 编辑模式：长按卡片可拖拽排序，点 × 隐藏；隐藏的卡片在底部抽屉还原。
+  var HIDE_TITLE = "\u9690\u85cf\u6b64\u5361\u7247";   // 隐藏此卡片
 
   // ---- pure layout rules (the Node harness exercises these directly) ----
   function orderFrom(saved) {
@@ -62,17 +77,6 @@ function createCardBoard(env) {
     return orderFrom((readState() || {}).order);
   }
 
-  function shifted(order, id, direction) {
-    // Exchange the card with its neighbour; a no-op at either end.
-    var index = order.indexOf(id);
-    var target = index + direction;
-    if (index < 0 || target < 0 || target >= order.length) return order;
-    var next = order.slice();
-    next[index] = order[target];
-    next[target] = id;
-    return next;
-  }
-
   function hiddenAfter(hidden, id, makeHidden) {
     var present = (hidden || []).indexOf(id) >= 0;
     if (makeHidden && !present) return hidden.concat([id]);
@@ -86,6 +90,14 @@ function createCardBoard(env) {
     // A card without a gate is always condition-met; a gated card reports
     // whether its hardware (e.g. the battery) is actually present.
     return !conditionFor || !!conditionFor(id);
+  }
+
+  function isManaged(id) {
+    // Hardware-managed cards (the battery) follow their hardware condition;
+    // the user's hidden list never overrides that, and no hide button is
+    // offered for them (spec section 3: the hardware gate outranks user
+    // control and the drawer does not collect the card either).
+    return !!hardwareManaged && !!hardwareManaged(id);
   }
 
   // ---- serialised persistence -------------------------------------------
@@ -105,12 +117,6 @@ function createCardBoard(env) {
     return job;
   }
 
-  function moveCard(id, direction) {
-    return commit(function (order, hidden) {
-      return { order: shifted(order, id, direction), hidden: hidden };
-    });
-  }
-
   function setCardHidden(id, makeHidden) {
     return commit(function (order, hidden) {
       return { order: order, hidden: hiddenAfter(hidden, id, makeHidden) };
@@ -120,7 +126,12 @@ function createCardBoard(env) {
   // ---- DOM painting ------------------------------------------------------
   function paint() {
     applyLayout();
-    renderPanel();
+    renderHint();
+    paintHideButtons();
+  }
+
+  function cardElement(id) {
+    return doc.querySelector('[data-mc-card="' + id + '"]');
   }
 
   function applyLayout() {
@@ -128,7 +139,7 @@ function createCardBoard(env) {
     var order = orderFrom(state.order);
     var hidden = state.hidden || [];
     for (var i = 0; i < order.length; i++) {
-      var card = doc.querySelector('[data-mc-card="' + order[i] + '"]');
+      var card = cardElement(order[i]);
       if (!card || !card.style) continue;
       card.style.order = String(i);
       // A hardware-gated card the condition rejects stays hidden at the
@@ -138,79 +149,73 @@ function createCardBoard(env) {
     }
   }
 
-  function panelButton(text, title, handler, disabled) {
+  // ---- per-card hide buttons (shown only in edit mode) --------------------
+  function ensureHideButton(id) {
+    var card = cardElement(id);
+    if (!card) return null;
+    var children = card.children || [];
+    for (var i = 0; i < children.length; i++) {
+      if (children[i].getAttribute &&
+          children[i].getAttribute("data-mc-hide") === id) {
+        return children[i];
+      }
+    }
     var button = doc.createElement("button");
     button.type = "button";
-    button.className = "monitor-panel-btn";
-    button.textContent = text;
-    if (title) button.setAttribute("title", title);
-    if (disabled) button.setAttribute("disabled", "disabled");
-    button.addEventListener("click", function (event) {
-      if (button.hasAttribute && button.hasAttribute("disabled")) return;
-      handler(event);
+    button.className = "mon-hide-btn";
+    button.setAttribute("data-mc-hide", id);
+    button.setAttribute("title", HIDE_TITLE);
+    button.textContent = "\u00d7";                    // ×
+    button.addEventListener("click", function () {
+      setCardHidden(id, true);
     });
+    card.appendChild(button);
     return button;
   }
 
-  function renderPanel() {
-    if (!panelHost) return;
-    panelHost.textContent = "";
-    var state = readState() || {};
-    var order = orderFrom(state.order);
-    var hidden = state.hidden || [];
-    for (var i = 0; i < order.length; i++) {
-      (function (id, index) {
-        var row = doc.createElement("div");
-        row.className = "monitor-panel-row";
-        var isHidden = hidden.indexOf(id) >= 0;
-        var gated = !conditionMet(id);
-        if (isHidden && row.classList) row.classList.add("is-off");
-        if (gated && row.classList) row.classList.add("is-gated");
-        var label = doc.createElement("span");
-        label.className = "monitor-panel-label";
-        label.textContent = labelFor(id);
-        row.appendChild(label);
-        if (gated) {
-          // The row exists but is annotated: this card follows hardware,
-          // not the user's hidden list.
-          var badge = doc.createElement("span");
-          badge.className = "monitor-panel-cond";
-          badge.textContent = "\u786c\u4ef6\u6761\u4ef6";   // 硬件条件
-          row.appendChild(badge);
-        }
-        row.appendChild(panelButton("\u2191", "\u4e0a\u79fb", function () {
-          moveCard(id, -1);
-        }, index === 0));
-        row.appendChild(panelButton("\u2193", "\u4e0b\u79fb", function () {
-          moveCard(id, 1);
-        }, index === order.length - 1));
-        row.appendChild(panelButton(isHidden ? "\u663e\u793a" : "\u9690\u85cf",
-          isHidden ? "\u663e\u793a\u6b64\u5361\u7247" : "\u9690\u85cf\u6b64\u5361\u7247",
-          function () { setCardHidden(id, !isHidden); }, gated));
-        panelHost.appendChild(row);
-      })(order[i], i);
+  function paintHideButtons() {
+    // One hide button per card; hardware-managed cards get none. Visibility
+    // is CSS-driven: the buttons show only while the grid carries is-editing.
+    for (var i = 0; i < cardIds.length; i++) {
+      if (isManaged(cardIds[i])) continue;
+      ensureHideButton(cardIds[i]);
     }
   }
 
-  // ---- panel open/close ---------------------------------------------------
-  var panelOpen = false;
-  function setPanelOpen(open) {
-    panelOpen = !!open;
-    if (panelHost && panelHost.hidden !== undefined) {
-      panelHost.hidden = !panelOpen;
-    }
+  // ---- edit mode -----------------------------------------------------------
+  function renderHint() {
+    if (!panelHost) return;
+    panelHost.textContent = "";
+    var hint = doc.createElement("span");
+    hint.className = "monitor-edit-hint-text";
+    hint.textContent = EDIT_HINT;
+    panelHost.appendChild(hint);
+  }
+
+  var editOpen = false;
+  function setEditOpen(open) {
+    editOpen = !!open;
     if (toggleButton) {
-      toggleButton.textContent = panelOpen
-        ? "\u6536\u8d77\u9762\u677f"          // 收起面板
-        : "\u81ea\u5b9a\u4e49\u5361\u7247";    // 自定义卡片
+      // The button carries its state visually: label swap plus a class the
+      // stylesheet renders as the active (editing) button style.
+      toggleButton.textContent = editOpen ? LABEL_DONE : LABEL_EDIT;
+      if (toggleButton.classList) {
+        toggleButton.classList.toggle("is-editing", editOpen);
+      }
     }
-    if (panelOpen) renderPanel();
+    if (gridHost && gridHost.classList) {
+      gridHost.classList.toggle("is-editing", editOpen);
+    }
+    if (panelHost && panelHost.hidden !== undefined) {
+      panelHost.hidden = !editOpen;
+    }
+    if (editOpen) renderHint();
   }
 
   function bindToggle() {
     if (!toggleButton) return;
     toggleButton.addEventListener("click", function () {
-      setPanelOpen(!panelOpen);
+      setEditOpen(!editOpen);
     });
   }
 
@@ -226,18 +231,18 @@ function createCardBoard(env) {
 
   return {
     orderFrom: orderFrom,
-    shifted: shifted,
     hiddenAfter: hiddenAfter,
     conditionMet: conditionMet,
+    isManaged: isManaged,
     effectiveOrder: effectiveOrder,
     applyLayout: applyLayout,
-    renderPanel: renderPanel,
-    moveCard: moveCard,
+    renderHint: renderHint,
+    paintHideButtons: paintHideButtons,
     setCardHidden: setCardHidden,
-    setPanelOpen: setPanelOpen,
+    setEditOpen: setEditOpen,
     bindToggle: bindToggle,
     activate: activate,
-    isPanelOpen: function () { return panelOpen; },
+    isEditOpen: function () { return editOpen; },
   };
 }
 

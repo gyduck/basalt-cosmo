@@ -233,27 +233,36 @@ function baseSnapshot(overrides) {
     elementsById["mon-battery-value"].textContent === "—");
 
   // The board panel keeps the row but marks it hardware-gated.
+  // Hardware-managed cards (F8): the battery follows its hardware
+  // condition -- the render layer hides it while the gate is unmet, and
+  // the board offers it no hide button (the hardware gate outranks user
+  // control; the drawer does not collect it either).
   const gatedHost = makeElement("div");
+  const editGrid = makeElement("div");
   const board = customize.createCardBoard({
     document: documentStub,
     cardIds: api.cards.map(function (card) { return card.id; }),
     readState() { return { order: [], hidden: [] }; },
     writeState() { return Promise.resolve(); },
     labelFor: function (id) { return id; },
+    conditionFor: api.cardConditionFor,
+    hardwareManaged: function (id) { return id === "battery"; },
     panelHost: gatedHost,
     toggleButton: makeElement("button"),
-    conditionFor: api.cardConditionFor,
+    gridHost: editGrid,
   });
   board.applyLayout();
   check("the gated card stays hidden with an empty hidden list",
     batteryCard.style.store.display === "none");
-  board.renderPanel();
-  const batteryRow = gatedHost.children[api.cards.length - 1];
-  check("the panel row exists and carries the hardware badge",
-    batteryRow.children[0].textContent === "battery" &&
-    batteryRow.children[1].className === "monitor-panel-cond" &&
-    batteryRow.children[1].textContent === "\u786c\u4ef6\u6761\u4ef6" &&
-    batteryRow.children[4].hasAttribute("disabled"));
+  board.paintHideButtons();
+  const hideButtonsOf = function (cardEl) {
+    return (cardEl.children || []).filter(function (child) {
+      return child.className === "mon-hide-btn";
+    });
+  };
+  check("every card grows a hide button except the hardware-managed one",
+    hideButtonsOf(cardElementsByCardId["cpu"]).length === 1 &&
+    hideButtonsOf(batteryCard).length === 0);
 
   // Laptop: a battery is present -> the card shows percent/charge/AC copy.
   const laptopSnap = baseSnapshot();

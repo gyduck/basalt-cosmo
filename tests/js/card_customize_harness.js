@@ -1,9 +1,12 @@
-// Module-level exercises of the card-customization logic (fork-line UI sync).
+// Module-level exercises of the card-customization logic (fork-line UI sync,
+// extended for F8 edit mode).
 //
 // Driven under Node against the shipped card-customize.js factory with a
 // hand-rolled DOM stub -- no browser involved. It verifies the layout rules
-// (order normalisation, neighbour swaps, hidden-state flips), the serialised
-// write queue, the panel rendering, and the accent colour variable handling.
+// (order normalisation, hidden-state flips), the serialised write queue,
+// the edit-mode lifecycle (toggle state, per-card hide buttons, the
+// explanation bar), the hardware-managed battery card, and the accent
+// colour variable handling.
 "use strict";
 
 const fs = require("fs");
@@ -79,6 +82,13 @@ function makeElement(tag) {
       if (parts.indexOf(name) < 0) parts.push(name);
       el.className = parts.join(" ");
     },
+    toggle(name, on) {
+      const parts = el.className.split(/\s+/).filter(Boolean);
+      const has = parts.indexOf(name) >= 0;
+      if (on && !has) parts.push(name);
+      if (!on && has) parts.splice(parts.indexOf(name), 1);
+      el.className = parts.join(" ");
+    },
     contains(name) {
       return el.className.split(/\s+/).indexOf(name) >= 0;
     },
@@ -90,6 +100,9 @@ function makeElement(tag) {
   });
   return el;
 }
+
+const EDIT_HINT = "\u7f16\u8f91\u6a21\u5f0f\uff1a\u957f\u6309\u5361\u7247\u53ef\u62d6\u62fd\u6392\u5e8f\uff0c" +
+  "\u70b9 \u00d7 \u9690\u85cf\uff1b\u9690\u85cf\u7684\u5361\u7247\u5728\u5e95\u90e8\u62bd\u5c49\u8fd8\u539f\u3002";
 
 const DEFAULT_IDS = ["cpu", "temp", "mem", "net"];
 const cardElements = {};
@@ -121,6 +134,7 @@ function writeState(order, hidden) {
   });
 }
 const boardHost = makeElement("div");
+const gridHost = makeElement("div");
 const toggleButton = makeElement("button");
 const board = mod.createCardBoard({
   document: documentStub,
@@ -130,7 +144,14 @@ const board = mod.createCardBoard({
   labelFor(id) { return "card-" + id; },
   panelHost: boardHost,
   toggleButton,
+  gridHost,
 });
+
+function hideButtonsOf(cardEl) {
+  return (cardEl.children || []).filter(function (child) {
+    return child.className === "mon-hide-btn";
+  });
+}
 
 (async function main() {
   // ---- pure order rules -------------------------------------------------
@@ -141,16 +162,6 @@ const board = mod.createCardBoard({
   check("orderFrom of empty saved order is the default order",
     JSON.stringify(board.orderFrom([])) === JSON.stringify(DEFAULT_IDS));
 
-  const base = ["a", "b", "c"];
-  check("shifted swaps with the neighbour above",
-    JSON.stringify(board.shifted(base, "b", -1)) === JSON.stringify(["b", "a", "c"]));
-  check("shifted swaps with the neighbour below",
-    JSON.stringify(board.shifted(base, "b", 1)) === JSON.stringify(["a", "c", "b"]));
-  check("shifted at the top edge is a no-op",
-    JSON.stringify(board.shifted(base, "a", -1)) === JSON.stringify(base));
-  check("shifted at the bottom edge is a no-op",
-    JSON.stringify(board.shifted(base, "c", 1)) === JSON.stringify(base));
-
   check("hiddenAfter adds on hide",
     JSON.stringify(board.hiddenAfter(["a"], "b", true)) === JSON.stringify(["a", "b"]));
   check("hiddenAfter removes on show",
@@ -158,54 +169,119 @@ const board = mod.createCardBoard({
   check("hiddenAfter show of a visible card is a no-op",
     JSON.stringify(board.hiddenAfter(["a"], "b", false)) === JSON.stringify(["a"]));
 
-  // ---- panel lifecycle ----------------------------------------------------
+  // ---- edit-mode lifecycle (F8) ------------------------------------------
   board.activate();
   board.activate();                    // second call must not double-bind
-  toggleButton.dispatch("click");
-  check("toggle opens the panel and relabels itself",
+  // activate paints: every card grows exactly one hide button, and the
+  // explanation bar exists (hidden until edit mode opens).
+  check("activate creates one hide button per card",
+    DEFAULT_IDS.every(function (id) { return hideButtonsOf(cardElements[id]).length === 1; }) &&
+    hideButtonsOf(cardElements["cpu"])[0].getAttribute("data-mc-hide") === "cpu");
+  check("the hide button carries the shared hide title",
+    hideButtonsOf(cardElements["cpu"])[0].getAttribute("title") ===
+    "\u9690\u85cf\u6b64\u5361\u7247");
 
-    boardHost.hidden === false && board.isPanelOpen() === true &&
-    toggleButton.textContent === "\u6536\u8d77\u9762\u677f");
-  check("panel lists every card in effective order",
-    boardHost.children.length === 4 &&
-    boardHost.children[0].children[0].textContent === "card-net" &&
-    boardHost.children[1].children[0].textContent === "card-cpu");
-  check("up button disabled on the first row, down on the last",
-    boardHost.children[0].children[1].hasAttribute("disabled") &&
-    !boardHost.children[1].children[1].hasAttribute("disabled") &&
-    boardHost.children[3].children[2].hasAttribute("disabled"));
+  toggleButton.dispatch("click");
+  check("toggle opens edit mode and relabels itself",
+    boardHost.hidden === false && board.isEditOpen() === true &&
+    toggleButton.textContent === "\u5b8c\u6210\u7f16\u8f91" &&
+    toggleButton.classList.contains("is-editing"));
+  check("edit mode marks the grid and renders the explanation bar",
+    gridHost.classList.contains("is-editing") &&
+    boardHost.children.length === 1 &&
+    boardHost.children[0].className === "monitor-edit-hint-text" &&
+    boardHost.children[0].textContent === EDIT_HINT);
+
+  // ---- hide button click persists the hidden state -----------------------
+  const hideButton = hideButtonsOf(cardElements["cpu"])[0];
+  hideButton.dispatch("click");
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  check("hide-button click hides the card through the persisted list",
+    writes.length === 1 &&
+    JSON.stringify(writes[0].hidden) === JSON.stringify(["cpu"]) &&
+    cardElements["cpu"].style.store.display === "none");
+
+  toggleButton.dispatch("click");
+  check("toggle closes edit mode and restores the label",
+    boardHost.hidden === true && board.isEditOpen() === false &&
+    toggleButton.textContent === "\u81ea\u5b9a\u4e49\u5361\u7247" &&
+    !toggleButton.classList.contains("is-editing") &&
+    !gridHost.classList.contains("is-editing"));
 
   // ---- serialised mutations ----------------------------------------------
-  await board.moveCard("cpu", -1);     // net and cpu exchange places
-  check("move up persists the swapped order",
-    writes.length === 1 &&
-    JSON.stringify(writes[0].order) === JSON.stringify(["cpu", "net", "temp", "mem"]));
   // Two gestures faster than one round trip: the second must compute from
   // the state the first produced, never from the stale snapshot.
-  const first = board.moveCard("temp", 1);
-  const second = board.setCardHidden("mem", true);
+  const first = board.setCardHidden("mem", true);
+  const second = board.setCardHidden("cpu", false);
   await Promise.all([first, second]);
   check("queued writes stay serialised and cumulative",
     writes.length === 3 &&
-    JSON.stringify(writes[1].order) === JSON.stringify(["cpu", "net", "mem", "temp"]) &&
-    JSON.stringify(writes[1].hidden) === JSON.stringify([]) &&
-    JSON.stringify(writes[2].order) === JSON.stringify(["cpu", "net", "mem", "temp"]) &&
+    JSON.stringify(writes[1].hidden) === JSON.stringify(["cpu", "mem"]) &&
     JSON.stringify(writes[2].hidden) === JSON.stringify(["mem"]));
 
   // ---- layout painting ----------------------------------------------------
   board.applyLayout();
   check("hidden card display set to none",
     cardElements["mem"].style.store.display === "none");
+  // orderFrom(["net"]) is ["net", "cpu", "temp", "mem"]: the saved card
+  // first, the missing ones appended in default order.
   check("visible cards keep their ordered positions",
-    cardElements["cpu"].style.store.order === "0" &&
-    cardElements["net"].style.store.order === "1" &&
-    cardElements["mem"].style.store.order === "2" &&
-    cardElements["temp"].style.store.order === "3");
+    cardElements["net"].style.store.order === "0" &&
+    cardElements["cpu"].style.store.order === "1" &&
+    cardElements["temp"].style.store.order === "2" &&
+    cardElements["mem"].style.store.order === "3");
   board.setCardHidden("mem", false);
   await new Promise((resolve) => setTimeout(resolve, 30));
   board.applyLayout();
   check("showing a card restores its display",
     cardElements["mem"].style.store.display === "");
+
+  // ---- hardware-managed cards (F8: battery follows hardware) --------------
+  // A hardware-managed card gets no hide button and its visibility follows
+  // the hardware condition. The check runs on its own document stub so the
+  // main board's hide buttons do not leak into it.
+  let netGated = true;
+  const gatedCards = {};
+  ["cpu", "net"].forEach(function (id) {
+    const card = makeElement("div");
+    card.setAttribute("data-mc-card", id);
+    gatedCards[id] = card;
+  });
+  const gatedDoc = {
+    documentElement: makeElement("html"),
+    createElement: makeElement,
+    querySelector(selector) {
+      const match = /^\[data-mc-card="(.+)"\]$/.exec(selector);
+      if (!match) throw new Error("unsupported selector " + selector);
+      return gatedCards[match[1]] || null;
+    },
+  };
+  const gatedHost = makeElement("div");
+  const gatedGrid = makeElement("div");
+  const gatedBoard = mod.createCardBoard({
+    document: gatedDoc,
+    cardIds: ["cpu", "net"],
+    readState() { return { order: [], hidden: [] }; },
+    writeState() { return Promise.resolve(); },
+    labelFor(id) { return "card-" + id; },
+    panelHost: gatedHost,
+    toggleButton: makeElement("button"),
+    gridHost: gatedGrid,
+    conditionFor(id) { return id !== "net" || !netGated; },
+    hardwareManaged(id) { return id === "net"; },
+  });
+  gatedBoard.applyLayout();
+  check("gated managed card hidden by the render layer with an empty hidden list",
+    gatedCards["net"].style.store.display === "none" &&
+    gatedCards["cpu"].style.store.display === "");
+  gatedBoard.paintHideButtons();
+  check("managed card grows no hide button while its peer does",
+    hideButtonsOf(gatedCards["net"]).length === 0 &&
+    hideButtonsOf(gatedCards["cpu"]).length === 1);
+  netGated = false;
+  gatedBoard.applyLayout();
+  check("released gate restores the managed card to visibility",
+    gatedCards["net"].style.store.display === "");
 
   // ---- accent control ------------------------------------------------------
   check("shade removes the requested fraction of every channel",
@@ -260,47 +336,6 @@ const board = mod.createCardBoard({
   check("reset persists the empty value and drops the overrides",
     storedAccent === "" &&
     rootStyle.store["--btn-bg"] === undefined);
-
-  // ---- hardware-gated cards (F7: conditional battery card) ----------------
-  // A gated card the condition rejects stays hidden at the render layer even
-  // with an empty persisted hidden list, and its panel row exists but carries
-  // the hardware badge with the hide/show toggle disabled.
-  let netGated = true;
-  const gatedHost = makeElement("div");
-  const gatedBoard = mod.createCardBoard({
-    document: documentStub,
-    cardIds: ["cpu", "net"],
-    readState() { return { order: [], hidden: [] }; },
-    writeState() { return Promise.resolve(); },
-    labelFor(id) { return "card-" + id; },
-    panelHost: gatedHost,
-    toggleButton: makeElement("button"),
-    conditionFor(id) { return id !== "net" || !netGated; },
-  });
-  gatedBoard.applyLayout();
-  check("gated card hidden by the render layer with an empty hidden list",
-    cardElements["net"].style.store.display === "none" &&
-    cardElements["cpu"].style.store.display === "");
-  gatedBoard.renderPanel();
-  const netRow = gatedHost.children[1];
-  check("gated panel row carries the label and the hardware badge",
-    netRow.children[0].textContent === "card-net" &&
-    netRow.children[1].className === "monitor-panel-cond" &&
-    netRow.children[1].textContent === "\u786c\u4ef6\u6761\u4ef6");
-  check("gated row disables the hide/show toggle but keeps reordering",
-    !netRow.children[2].hasAttribute("disabled") &&
-    netRow.children[3].hasAttribute("disabled") &&
-    netRow.children[4].hasAttribute("disabled"));
-  netGated = false;
-  gatedBoard.applyLayout();
-  check("released gate restores the card to user control",
-    cardElements["net"].style.store.display === "");
-  gatedBoard.renderPanel();
-  const netRowOpen = gatedHost.children[1];
-  check("released row drops the badge and re-enables the toggle",
-    netRowOpen.children.length === 4 &&
-    netRowOpen.children[1].className === "monitor-panel-btn" &&
-    !netRowOpen.children[3].hasAttribute("disabled"));
 
   if (failures > 0) {
     console.log("CARD-CUSTOMIZE-FAILED " + failures);

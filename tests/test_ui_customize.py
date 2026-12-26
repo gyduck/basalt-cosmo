@@ -14,6 +14,7 @@ without a browser; it skips itself when Node.js is absent.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -23,6 +24,7 @@ import urllib.request
 
 from cosmo.app import CosmoApp
 from cosmo.hw import HardwareSampler, parse_nvidia_smi
+from cosmo.i18n import TRANSLATIONS, roundtrip
 from cosmo.settings_schema import SettingsValueError, default_map, validate
 from cosmo.settings_store import SettingsStore
 
@@ -30,6 +32,11 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB_DIR = os.path.join(REPO_ROOT, "cosmo", "web")
 HARNESS = os.path.join(REPO_ROOT, "tests", "js", "card_customize_harness.js")
 NODE = shutil.which("node")
+
+
+def read_web(name):
+    with open(os.path.join(WEB_DIR, name), encoding="utf-8") as fh:
+        return fh.read()
 
 
 class AccentColorSchemaTests(unittest.TestCase):
@@ -233,6 +240,58 @@ class CardCustomizeNodeTests(unittest.TestCase):
                          completed.stdout + completed.stderr)
         self.assertIn("CARD-CUSTOMIZE-OK", completed.stdout)
 
+
+class EditModeStructureTests(unittest.TestCase):
+    """F8 (spec section 3, card customisation = edit mode): the customise
+    button drives edit mode; per-card hide buttons and the explanation bar
+    replace the old panel rows."""
+
+    def test_toggle_button_and_hosts_exist_in_the_page(self):
+        html = read_web("index.html")
+        self.assertIn('id="mon-board-toggle"', html)
+        self.assertIn(">自定义卡片</button>", html)
+        self.assertIn('id="monitor-board"', html)
+        self.assertIn('id="monitor-grid"', html)
+
+    def test_hide_button_visibility_is_css_driven(self):
+        css = read_web("style.css")
+        hide = re.search(r"\.mon-hide-btn \{([^}]*)\}", css)
+        editing = re.search(
+            r"\.monitor-grid\.is-editing \.mon-hide-btn \{([^}]*)\}", css)
+        toggle = re.search(r"#mon-board-toggle\.is-editing \{([^}]*)\}", css)
+        card = re.search(r"\.mon-card \{([^}]*)\}", css)
+        self.assertTrue(hide and editing and toggle and card,
+                        "edit-mode rules missing from style.css")
+        # the hide button is hidden outside edit mode, absolutely placed at
+        # the card corner, and the card anchors the corner position
+        self.assertIn("display: none", hide.group(1))
+        self.assertIn("position: absolute", hide.group(1))
+        self.assertIn("top:", hide.group(1))
+        self.assertIn("left:", hide.group(1))
+        self.assertIn("display: flex", editing.group(1))
+        self.assertIn("position: relative", card.group(1))
+
+    def test_controller_wires_edit_mode_and_hardware_gate(self):
+        app_js = read_web("app.js")
+        self.assertIn('gridHost: $("monitor-grid")', app_js)
+        self.assertIn("hardwareManaged", app_js)
+        self.assertIn("conditionFor: batteryCondition", app_js)
+
+    def test_old_panel_rows_are_gone(self):
+        js = read_web("card-customize.js")
+        css = read_web("style.css")
+        self.assertNotIn("\u4e0a\u79fb", js)              # 上移 panel copy
+        self.assertNotIn("monitor-panel-row", css)
+        self.assertNotIn("renderPanel", js)
+
+    def test_edit_mode_copy_is_keyed_in_every_locale(self):
+        sources = ["完成编辑",
+                   "编辑模式：长按卡片可拖拽排序，点 × 隐藏；隐藏的卡片在底部抽屉还原。"]
+        for source in sources:
+            for locale, table in TRANSLATIONS.items():
+                self.assertIn(source, table,
+                              "%s missing %r" % (locale, source))
+                self.assertEqual(roundtrip(source, locale), source)
 
 if __name__ == "__main__":
     unittest.main()

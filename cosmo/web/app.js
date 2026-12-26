@@ -644,8 +644,12 @@
       writeState: writeCustomState,
       labelFor: cardLabel,
       conditionFor: batteryCondition,
+      // The battery card follows its hardware condition, not the user's
+      // hidden list: no hide button, no drawer entry (spec section 3).
+      hardwareManaged: function (id) { return id === "battery"; },
       panelHost: $("monitor-board"),
       toggleButton: $("mon-board-toggle"),
+      gridHost: $("monitor-grid"),
     });
     cardBoard.activate();
     accentControl = window.CosmoCardCustomize.createAccentControl({
@@ -1210,4 +1214,3 @@
     boot();
   }
 })();
-
