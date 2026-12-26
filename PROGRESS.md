@@ -101,7 +101,7 @@
  (d) i18n:F9-1 四键(选择引擎/选择模型/当前/确认文本);F9-2 二十四键(合并页标签与状态词);旧「引擎管理」「模型管理」词典键保留为语料(F7 死键惯例)。huggingface/modelscope 为技术标识,入两处完整性白名单(test_i18n + acceptance)而非词典。
  (e) 测试适配:test_i18n.test_seven_pages_present → test_pages_present_after_the_f9_merge(六页 + 旧 id 消失 + 单入口);tests/test_f9.py 17 项(结构/词典/控制器 pin + 镜像源 + 模型下载单元 + HTTP 端点);console harness 增 F9-1 选择/确认与 F9-2 合并页渲染/旧哈希检查。总数 229(基线 212 + 17)。
  (f) 自定解释:「沿用确认对话契约」——F9 时仓内无既有原生对话,契约钉为 activate 409 冲突语义的 UI 表达(confirm→stop→activate,拒绝零请求);「一键配置外部工具」实现为单击配置按钮 + 资格列表(tools.py 原意:模型页提供外部工具一键配置入口,资格以 path 存在判定);「镜像可选」以 engine_mirror 键选择内置候选实现(engine_repo 配置源优先,既有行为不变)。
- (g) 浏览器端实测(台式无 GPU 无电池机,_live_ui.py 假引擎):见 F9-4 提交记录。
+ (g) 浏览器端实测(台式无 GPU 无电池机,_live_ui.py 假引擎,两版本 1.0.0/9.9.9-test + 两模型包):概览两选择控件可用——引擎选择列 1.0.0/9.9.9-test(当前项 is-current 高亮 + 「当前」徽标),loaded 相位点「设为当前」弹确认契约文案,确认后先停(相位回空闲)再激活,高亮/徽标移向 1.0.0 且状态行回显;模型「设为当前」即时生效。合并页两节功能齐——引擎节:当前引擎卡随切换更新、版本行带 当前/最新 徽标 + 环境正常 + 路径·大小 + 打开目录/设为当前/修复环境/删除、更新源下拉(cosmo*)、检查/下载/取消/zip 导入行,idle 相位引擎节设为当前直接激活不弹窗;模型节:列表 当前 徽标 + 设为当前、导入行、来源下拉切 modelscope 持久化、直接下载 gpt2/config.json 真实落盘(「下载完成: downloaded config.json」)且列表自动刷新出 gpt2、外部工具配置 demo-tool → 「符合资格」徽标。旧哈希 #/engines 与 #/models 均跳合并页且地址栏规范化为 #/manage、导航单入口 active。四语:en Choose engine/Choose model/Engines & Models、ja エンジンを選択/モデルを選択/エンジンとモデル、zh-TW 選擇引擎/選擇模型/引擎與模型,回 zh-CN 无残留。注:选择数据于概览页显示时拉取(30(a) 设计),语言切换重载后停留 #/manage 时概览列表为空属设计行为。
 
 ## 规格疑问清单(留给规格维护者)
 
