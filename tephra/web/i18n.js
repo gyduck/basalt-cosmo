@@ -6,10 +6,16 @@
 // languages back and forth always restores exactly -- no residue, no
 // freeze: the observer's loop guard compares the live node value against
 // the expected translation of the remembered source before acting again.
-(function () {
+//
+// The factory below is what the page evaluates. It is also callable with
+// an injected environment (dictionary, DOM, observer factory), which is how
+// the Node-level module tests drive this logic without a browser.
+function createTephraI18n(env) {
   "use strict";
 
-  var DICT = window.TEPHRA_I18N || {};
+  var win = env.window;
+  var doc = env.document;
+  var DICT = win.TEPHRA_I18N || {};
   var sourceMemory = new WeakMap();   // node -> original source text
   var currentLocale = "zh-CN";
 
@@ -54,20 +60,26 @@
   }
 
   function translateSubtree(root, locale) {
-    if (root.nodeType === 1) translatePlaceholder(root, locale);
-    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    translatePlaceholder(root, locale);
+    var walker = doc.createTreeWalker(root, env.NodeFilter.SHOW_TEXT, null);
     var nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
     for (var i = 0; i < nodes.length; i++) translateTextNode(nodes[i], locale);
+    // placeholders live on descendant elements, not text nodes; walk them
+    // too so every field hint follows the language like the prose does.
+    var elementWalker = doc.createTreeWalker(root, env.NodeFilter.SHOW_ELEMENT, null);
+    var hosts = [];
+    while (elementWalker.nextNode()) hosts.push(elementWalker.currentNode);
+    for (var j = 0; j < hosts.length; j++) translatePlaceholder(hosts[j], locale);
   }
 
   function apply(locale) {
     currentLocale = locale;
-    translateSubtree(document.body, locale);
-    document.documentElement.setAttribute("lang", locale);
+    translateSubtree(doc.body, locale);
+    doc.documentElement.setAttribute("lang", locale);
   }
 
-  var observer = new MutationObserver(function (records) {
+  var observer = new env.MutationObserver(function (records) {
     var pending = [];
     for (var i = 0; i < records.length; i++) {
       var record = records[i];
@@ -97,15 +109,32 @@
     }
   });
 
-  window.TephraI18n = {
+  win.TephraI18n = {
     apply: apply,
     translate: translateText,
     rememberSource: rememberSource,
     locale: function () { return currentLocale; },
     start: function () {
-      observer.observe(document.body,
+      observer.observe(doc.body,
         { subtree: true, childList: true, characterData: true });
     },
   };
+  return win.TephraI18n;
+}
+
+(function () {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return;   // Node harness context: the factory is picked up via module.exports
+  }
+  createTephraI18n({
+    window: window,
+    document: document,
+    MutationObserver: MutationObserver,
+    NodeFilter: NodeFilter,
+  });
 })();
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { createTephraI18n: createTephraI18n };
+}
 
