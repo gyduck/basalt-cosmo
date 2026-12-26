@@ -34,6 +34,7 @@
 | F5 | 同步 fork 线最新 UI 功能:按钮颜色自定义(accent_color)+ 监测卡片自定义九张卡(monitor_order/monitor_hidden)+ 方形圆角监测卡 | ✅ 完成 | tests/test_ui_customize.py 17 项通过 + Node 卡片自定义 harness(全量 178 项) |
 | F6 | 监测图表集成 + 指标归属审计:九卡内容自适应高度(规格 §3 Plan B)、sparkline 接线、图表调色板、i18n 占位(654cd2b);Node harness + tests/test_monitor_charts.py(38de352);/api/hw 与引擎自报指标逐字段归属审计 AUDIT-metric-cards.md(本 checkpoint) | ✅ 完成 | tests/test_monitor_charts.py 6 项通过 + Node 图表 harness(全量 184 项) |
 | F7 | 规格 §3「缺口补齐」条目(审计 AUDIT-metric-cards.md 无展示项逐项落地,b84c0bb/4f452a3/b6cedfa/a6dcbb1/306f236/3248bdc/本 checkpoint):电池卡第十卡(硬件条件隐藏)+ 峰值进 foot + prompt_tps 进运行页 + 概览硬件卡改活(死键复活)+ GPU 显存卡 foot 与温度卡来源标注 + console-render Node harness | ✅ 完成 | tests/test_f7.py 13 项通过 + Node console-render harness + 卡片自定义 harness 增检(全量 197 项) |
+| F8 | 规格 §3「监测卡」+「卡片自定义 = 编辑模式」条目(abce74a/6b4312c/7cf5e79/ab29e9c/fbf07a0/本 checkpoint):十卡尺寸自适应(align-start,弃固定比例/统一行高)+ 编辑模式(自定义卡片按钮态 + 每卡 × 隐藏)+ 长按拖拽排序(350ms,monitor_order 持久化)+ 隐藏卡底部抽屉(还原)+ 旧面板折叠为编辑模式说明条 + 电池卡硬件条件优先;拖拽状态机/抽屉逻辑 node harness,python 侧布局 pin | ✅ 完成 | tests/test_ui_customize.py 30 项通过 + test_monitor_charts.py 8 项通过 + Node 卡片自定义 harness 扩展(全量 212 项) |
 
 ## 已完成设计决策(规格未明确处,自行定义并记录)
 
@@ -82,6 +83,16 @@
  (h) 测试基建:app.js 暴露 window.CosmoConsoleInternals 测试钩子(渲染函数 + setLastChatStats + cardConditionFor);tests/js/console_render_harness.js 以 index.html 真实 id 生成 DOM 桩驱动真实渲染函数(readyState="loading" 使 boot 延迟,Node 侧无需服务器);card-customize harness 增硬件门槛检查(经既有 test_ui_customize 用例执行)。测试总数 197(184+13:电池 3、峰值 2、预填充 2、概览 3、显存 foot 2、console harness 1)。
  (i) 浏览器端实测(台式无 GPU 无电池机,_live_ui.py 假引擎):电池卡缺省隐藏、面板「硬件条件」行、内存/磁盘 foot 峰值标签、显存/温度/功耗卡降级 reason、概览硬件卡活数据(Windows 11/AMD64/Python/16 核)、运行页「预填充速度: 17.3 tok/s」均符合预期。
 
+29. **F8(规格 §3「监测卡」+「卡片自定义 = 编辑模式」)落地细节**:六项各自独立提交(消息带 F8 条目号;abce74a/6b4312c/7cf5e79/ab29e9c/fbf07a0/本 checkpoint)。
+ (a) 尺寸自适应(F8-1):`.monitor-grid` 加 `align-items: start` —— 网格不再把同行卡片拉伸到最高卡的高度,每卡高度随自身内容;全 CSS 无 aspect-ratio、卡片无固定高度、14px 圆角保持;十卡(含电池卡)同等适用。布局 pin:test_monitor_charts 增无比例 pin 与十卡网格 pin。
+ (b) 编辑模式(F8-2):「自定义卡片」按钮切换编辑模式,状态区分 = 文案切换(自定义卡片 ↔ 完成编辑)+ 按钮 is-editing 类(accent 填充)+ 网格 is-editing 类;编辑态每卡左上角出现 × 隐藏按钮(mon-hide-btn,绝对定位于卡左上角,默认 display:none,仅在 .monitor-grid.is-editing 下显示),非编辑态由 CSS 隐藏;× 标题复用既有「隐藏此卡片」词典键。
+ (c) 旧面板折叠(F8-2):旧 monitor-board 面板的上移/下移/隐藏行整体移除,面板宿主改作编辑模式说明条(monitor-edit-hint,仅编辑态显示);说明文案为新词典键(源文+三语)。「上移/下移/显示/隐藏」等旧词典键保留为语料(未删除,沿用 F7 死键处理惯例)。
+ (d) 长按拖拽排序(F8-3):pointer 事件状态机,仅编辑模式生效(非编辑态卡片为纯展示)。pointerdown → pending;长按阈值默认 350ms(env.longPressMs 可注入)、移动阈值默认 6px(env.moveThreshold 可注入);长按前移动超阈值 = 点击/滚动意图,取消 pending;达长按 = 进入拖拽(is-dragging/is-drag 类,卡片经 transform 跟随指针,落子目标 is-drop-target 高亮);达拖拽后微移不取消;释放落子 —— 插入索引由 insertionIndex 纯规则计算(行带 + 水平中线,零尺寸 rect 跳过),dropOrder + 串行写队列持久化 monitor_order;落子后紧随的 click 被 × 处理器吞掉一次(justDropped),避免误隐藏;拖拽中禁文本选择(user-select:none)与点击穿透(pointer-events:none);pointercancel 取消。状态机由 node harness 以 pointerDown/pointerMove/pointerUp/pointerCancel + 注入短阈值直接驱动(12 项)。
+ (e) 底部抽屉(F8-4):#monitor-drawer 为 sticky 底部抽屉(监测页底部,滚动时吸底可达);列表项 = 卡名 + 「还原」按钮;还原 → 移出 monitor_hidden 且卡片复现;无隐藏项时抽屉不显示(hidden 属性),编辑模式开关不影响抽屉可见性(renderDrawer 只依赖 hidden 列表);抽屉文案为新词典键(源文+三语)。
+ (f) 电池卡硬件条件优先(F8-2 引入 hardwareManaged,F8-5 完成):app.js 传 hardwareManaged(id === "battery")——电池卡可见性只随硬件条件(conditionFor/batteryCondition),hidden 列表两个方向都不覆盖(门槛不满足时隐藏;门槛满足且在 hidden 列表中仍显示);电池卡不生成 ×;抽屉不收电池卡。**自定解释**:「硬件条件隐藏优先于用户控制(抽屉也不收它)」解释为「电池卡完全硬件驱动」——这是使两句无条件成立且避免「用户隐藏后既不进抽屉又无 × 可用」死锁的唯一解释;电池卡参与拖拽排序(排序与硬件条件不冲突,F7 亦保留其移序)。
+ (g) 测试:node 卡片自定义 harness 围绕编辑模式契约重写(编辑开关/×/说明条/串行写/硬件管理/拖拽状态机 12 项/抽屉 8 项/优先 1 项);python 侧 pin:监测布局 2 项、编辑模式结构 5 项、拖拽结构 3 项、抽屉结构 4 项、优先 1 项。总数 212(基线 197 + 15)。
+ (h) 浏览器端实测(台式无 GPU 无电池机,_live_ui.py 假引擎):十卡呈 5 种不同高度(内容自适应)、align-start、无 aspect-ratio;编辑态 9 卡 × 出现(电池卡无)、非编辑态隐藏;长按拖拽 cpu/temp 换序且 monitor_order 持久化、落子高亮、拖拽中 user-select none、快速移动取消不写;隐藏卡入抽屉(卡名+还原)、编辑开关不影响抽屉、还原复现且抽屉消失、monitor_hidden 跨刷新持久;i18n 往返(en:Done editing / Edit mode… / Hidden cards / Restore,回 zh-CN 无残留;title 属性沿用既有的不译属性惯例)。
+
 ## 规格疑问清单(留给规格维护者)
 
 1. §5 『专家缓存与内存预算系列』未列具体键名。现采用黑盒观察到的键名(`expert_cache`、`peer_reserve_mib`、`resident_budget_gib`、`vram_reserve_mib`、`ram_reserve_mib`、`checkpoint_pool_mib`、`spec`)。是否符合预期?
@@ -104,4 +115,5 @@
 - F5(fork 线 UI 功能同步)完成:178 项测试通过;浏览器端实测覆盖九卡渲染与降级 reason、面板隐藏/移序/刷新恢复、accent 预设/复位/亮暗主题适配、四语往返(含面板与脚注标签)。设计决策 26 记录实现细节与对 fork 最新形态的一处已知差异(方形卡 vs 自适应高度)。
 - F6(监测图表集成 + 指标归属审计)完成:184 项测试通过(178+6);设计决策 27 记录自适应高度(Plan B)与 sparkline 实现细节,以及 AUDIT-metric-cards.md 审计要点(电池展示回归、prompt_tps 未渲染、三个峰值未消费等);审计建议归属见该文件第 3 节,留待规格维护者或后续任务决定。
 - F7(规格 §3「缺口补齐」)完成:197 项测试通过(184+13);审计无展示项中用户拍板的五项(电池第十卡、三个峰值、prompt_tps、概览硬件卡、显存 foot/温度来源标注)全部落地,死键复活;设计决策 28 记录各项实现细节与 gpus[0] 约定;AUDIT-metric-cards.md 第 3 节建议中余下的 cpu.load(建议维持不配)与 gpus[].source/net.source(无需变更)仍维持现状。浏览器端实测(台式无电池机)覆盖电池缺省隐藏、面板硬件条件行、峰值标签、降级 reason、概览活数据与预填充速度。
+- F8(规格 §3「监测卡」+「卡片自定义 = 编辑模式」)完成:212 项测试通过(197+15);六项(尺寸自适应/编辑模式/长按拖拽/底部抽屉/旧面板折叠/电池硬件优先)各自独立提交;设计决策 29 记录实现细节与电池卡硬件优先的自定解释;浏览器端实测覆盖编辑模式 × 显隐、拖拽换序持久化、抽屉还原、i18n 往返。旧面板上移/下移/隐藏行已移除,说明条承接;「上移/下移」等旧词典键保留为语料。
 - 每里程碑结束:跑全量测试 → git commit(本地)→ 更新本文件。
