@@ -261,6 +261,47 @@ const board = mod.createCardBoard({
     storedAccent === "" &&
     rootStyle.store["--btn-bg"] === undefined);
 
+  // ---- hardware-gated cards (F7: conditional battery card) ----------------
+  // A gated card the condition rejects stays hidden at the render layer even
+  // with an empty persisted hidden list, and its panel row exists but carries
+  // the hardware badge with the hide/show toggle disabled.
+  let netGated = true;
+  const gatedHost = makeElement("div");
+  const gatedBoard = mod.createCardBoard({
+    document: documentStub,
+    cardIds: ["cpu", "net"],
+    readState() { return { order: [], hidden: [] }; },
+    writeState() { return Promise.resolve(); },
+    labelFor(id) { return "card-" + id; },
+    panelHost: gatedHost,
+    toggleButton: makeElement("button"),
+    conditionFor(id) { return id !== "net" || !netGated; },
+  });
+  gatedBoard.applyLayout();
+  check("gated card hidden by the render layer with an empty hidden list",
+    cardElements["net"].style.store.display === "none" &&
+    cardElements["cpu"].style.store.display === "");
+  gatedBoard.renderPanel();
+  const netRow = gatedHost.children[1];
+  check("gated panel row carries the label and the hardware badge",
+    netRow.children[0].textContent === "card-net" &&
+    netRow.children[1].className === "monitor-panel-cond" &&
+    netRow.children[1].textContent === "\u786c\u4ef6\u6761\u4ef6");
+  check("gated row disables the hide/show toggle but keeps reordering",
+    !netRow.children[2].hasAttribute("disabled") &&
+    netRow.children[3].hasAttribute("disabled") &&
+    netRow.children[4].hasAttribute("disabled"));
+  netGated = false;
+  gatedBoard.applyLayout();
+  check("released gate restores the card to user control",
+    cardElements["net"].style.store.display === "");
+  gatedBoard.renderPanel();
+  const netRowOpen = gatedHost.children[1];
+  check("released row drops the badge and re-enables the toggle",
+    netRowOpen.children.length === 4 &&
+    netRowOpen.children[1].className === "monitor-panel-btn" &&
+    !netRowOpen.children[3].hasAttribute("disabled"));
+
   if (failures > 0) {
     console.log("CARD-CUSTOMIZE-FAILED " + failures);
     process.exit(1);

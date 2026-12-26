@@ -39,6 +39,7 @@ function createCardBoard(env) {
   var labelFor = env.labelFor || function (id) { return id; };
   var panelHost = env.panelHost || null;
   var toggleButton = env.toggleButton || null;
+  var conditionFor = env.conditionFor || null; // (id) -> bool, hardware gate
 
   // ---- pure layout rules (the Node harness exercises these directly) ----
   function orderFrom(saved) {
@@ -79,6 +80,12 @@ function createCardBoard(env) {
       return hidden.filter(function (entry) { return entry !== id; });
     }
     return (hidden || []).slice();
+  }
+
+  function conditionMet(id) {
+    // A card without a gate is always condition-met; a gated card reports
+    // whether its hardware (e.g. the battery) is actually present.
+    return !conditionFor || !!conditionFor(id);
   }
 
   // ---- serialised persistence -------------------------------------------
@@ -124,7 +131,10 @@ function createCardBoard(env) {
       var card = doc.querySelector('[data-mc-card="' + order[i] + '"]');
       if (!card || !card.style) continue;
       card.style.order = String(i);
-      card.style.display = hidden.indexOf(order[i]) >= 0 ? "none" : "";
+      // A hardware-gated card the condition rejects stays hidden at the
+      // render layer no matter what the persisted hidden list says.
+      var off = hidden.indexOf(order[i]) >= 0 || !conditionMet(order[i]);
+      card.style.display = off ? "none" : "";
     }
   }
 
@@ -153,11 +163,21 @@ function createCardBoard(env) {
         var row = doc.createElement("div");
         row.className = "monitor-panel-row";
         var isHidden = hidden.indexOf(id) >= 0;
+        var gated = !conditionMet(id);
         if (isHidden && row.classList) row.classList.add("is-off");
+        if (gated && row.classList) row.classList.add("is-gated");
         var label = doc.createElement("span");
         label.className = "monitor-panel-label";
         label.textContent = labelFor(id);
         row.appendChild(label);
+        if (gated) {
+          // The row exists but is annotated: this card follows hardware,
+          // not the user's hidden list.
+          var badge = doc.createElement("span");
+          badge.className = "monitor-panel-cond";
+          badge.textContent = "\u786c\u4ef6\u6761\u4ef6";   // 硬件条件
+          row.appendChild(badge);
+        }
         row.appendChild(panelButton("\u2191", "\u4e0a\u79fb", function () {
           moveCard(id, -1);
         }, index === 0));
@@ -166,7 +186,7 @@ function createCardBoard(env) {
         }, index === order.length - 1));
         row.appendChild(panelButton(isHidden ? "\u663e\u793a" : "\u9690\u85cf",
           isHidden ? "\u663e\u793a\u6b64\u5361\u7247" : "\u9690\u85cf\u6b64\u5361\u7247",
-          function () { setCardHidden(id, !isHidden); }, false));
+          function () { setCardHidden(id, !isHidden); }, gated));
         panelHost.appendChild(row);
       })(order[i], i);
     }
@@ -208,6 +228,7 @@ function createCardBoard(env) {
     orderFrom: orderFrom,
     shifted: shifted,
     hiddenAfter: hiddenAfter,
+    conditionMet: conditionMet,
     effectiveOrder: effectiveOrder,
     applyLayout: applyLayout,
     renderPanel: renderPanel,

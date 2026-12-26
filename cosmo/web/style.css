@@ -162,6 +162,13 @@ label span { color: var(--dim); min-width: 90px; }
 }
 .monitor-panel-btn:hover { background: var(--btn-bg-hover); border-color: var(--btn-bg-hover); }
 .monitor-panel-btn[disabled]:hover { background: var(--btn-bg); border-color: var(--btn-line); }
+/* Hardware-gated card row (battery): the row stays in the panel but the
+   badge marks it as following hardware rather than the hidden list. */
+.monitor-panel-row.is-gated .monitor-panel-label { color: var(--dim); }
+.monitor-panel-cond {
+  border: 1px solid var(--line); border-radius: 6px;
+  color: var(--dim); font-size: 10px; padding: 1px 6px; white-space: nowrap;
+}
 
 /* Accent controls on the settings page. */
 .accent-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }

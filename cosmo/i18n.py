@@ -56,6 +56,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "等待采样…": "等待取樣…",
         "按钮颜色": "按鈕顏色", "主题默认": "主題預設",
         "主题默认蓝": "主題預設藍", "自定义": "自訂",
+        # --- F7: battery card (hardware-conditional tenth card) -----------
+        "电池": "電池", "硬件条件": "硬體條件",
+        "充电": "充電", "市电": "市電",
+        "充电中": "充電中", "未充电": "未充電",
+        "接通": "接通", "断开": "斷開",
     },
     "en": {
         "总览": "Overview", "引擎管理": "Engine Management",
@@ -104,6 +109,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "等待采样…": "Waiting for samples…",
         "主题默认": "Theme default", "主题默认蓝": "Theme default blue",
         "自定义": "Custom",
+        # --- F7: battery card (hardware-conditional tenth card) -----------
+        "电池": "Battery", "硬件条件": "Hardware-gated",
+        "充电": "Charge", "市电": "AC power",
+        "充电中": "Charging", "未充电": "Not charging",
+        "接通": "Online", "断开": "Offline",
     },
     "ja": {
         "总览": "概要", "引擎管理": "エンジン管理", "模型管理": "モデル管理",
@@ -151,6 +161,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "等待采样…": "サンプリング待ち…",
         "主题默认": "テーマ既定", "主题默认蓝": "テーマ既定の青色",
         "自定义": "カスタム",
+        # --- F7: battery card (hardware-conditional tenth card) -----------
+        "电池": "バッテリー", "硬件条件": "ハードウェア条件",
+        "充电": "充電", "市电": "市電",
+        "充电中": "充電中", "未充电": "未充電",
+        "接通": "接続", "断开": "切断",
     },
 }
 

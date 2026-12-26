@@ -189,8 +189,18 @@
     { id: "pcie", label: "PCIe 链路" },
     { id: "net", label: "网络" },
     { id: "power", label: "功耗" },
+    { id: "battery", label: "电池" },
   ];
   var monitorUnits = "c";
+
+  // Hardware gate of the conditional tenth card: false until a /api/hw
+  // snapshot reports an actually present battery, so a desktop machine
+  // starts with the card hidden by default.
+  var batteryConditionMet = false;
+
+  function batteryCondition(id) {
+    return id !== "battery" || batteryConditionMet;
+  }
 
   function cardIdList() {
     var ids = [];
@@ -403,6 +413,43 @@
          ["累计电量", false], [" " + kwh.toFixed(3) + " kWh", true]]);
       setSegments($("mon-power-meta"), [["nvidia-smi", true]]);
     }
+
+    // Battery: the hardware-conditional tenth card (spec section 3). The
+    // render layer owns its visibility -- no battery (or a failing power
+    // status API) hides the card regardless of the persisted hidden list,
+    // while the board panel keeps the row with a hardware-gate badge.
+    var battery = snap.battery || {};
+    batteryConditionMet = !!battery.available;
+    if (battery.available) {
+      $("mon-battery-value").textContent = battery.percent == null
+        ? "—" : String(battery.percent);
+      $("mon-battery-bar").style.width =
+        (battery.percent == null ? 0 : Math.min(100, battery.percent)) + "%";
+      setSegments($("mon-battery-meta"),
+        [[battery.source || "windows-api", true]]);
+      setSegments($("mon-battery-foot"),
+        [["充电", false], [" ", true],
+         [battery.charging ? "充电中" : "未充电", false],
+         [" · ", true],
+         ["市电", false], [" ", true],
+         [battery.ac_line_status === 1 ? "接通" : "断开", false]]);
+    } else {
+      $("mon-battery-value").textContent = "—";
+      $("mon-battery-bar").style.width = "0";
+      setSegments($("mon-battery-foot"),
+        [["无数据", false], [": ", true],
+         [battery.reason || "no battery", true]]);
+    }
+    var batteryCard = document.querySelector('[data-mc-card="battery"]');
+    if (batteryCard && batteryCard.style) {
+      if (cardBoard) {
+        // The board re-applies order/hidden together with the hardware gate.
+        cardBoard.applyLayout();
+      } else {
+        // No board available: the render layer still forces the hide.
+        batteryCard.style.display = battery.available ? "" : "none";
+      }
+    }
     feedMonitorCharts(snap);
   }
 
@@ -428,6 +475,7 @@
     if (id === "pcie") return "";
     if (id === "net") return "MB/s";
     if (id === "power") return "W";
+    if (id === "battery") return "%";
     return "%";
   }
 
@@ -498,6 +546,12 @@
       }
     }
     sampleOf("power", powerSum, reasonFor(snap, "gpu"));
+    var battery = snap.battery || {};
+    sampleOf("battery",
+      battery.available ? battery.percent : null,
+      battery.available
+        ? (battery.percent == null ? "battery percent unknown" : null)
+        : (battery.reason || "no battery"));
     monitorCharts.render();
   }
 
@@ -538,6 +592,7 @@
       readState: readCustomState,
       writeState: writeCustomState,
       labelFor: cardLabel,
+      conditionFor: batteryCondition,
       panelHost: $("monitor-board"),
       toggleButton: $("mon-board-toggle"),
     });
@@ -1079,6 +1134,19 @@
       if (currentPage() === "monitor") pollMonitor();
     }, 2000);
   }
+
+  // Test hook: the Node console-render harness (tests/js/console_render_
+  // harness.js) drives these render functions against a stub DOM; a browser
+  // never reads this object.
+  window.CosmoConsoleInternals = {
+    cards: MONITOR_CARDS,
+    renderMonitorCards: renderMonitorCards,
+    renderOverview: renderOverview,
+    renderRunStats: renderRunStats,
+    setLastChatStats: function (stats) { lastChatStats = stats; },
+    cardConditionFor: batteryCondition,
+    batteryConditionMet: function () { return batteryConditionMet; },
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);

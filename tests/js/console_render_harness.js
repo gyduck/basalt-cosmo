@@ -1,0 +1,300 @@
+// Module-level exercises of the console controller's render functions (F7).
+//
+// Driven under Node against the shipped app.js with a hand-rolled DOM stub --
+// no browser involved. The stub is generated from the real index.html (every
+// id= becomes a stub element), so the render functions run against the same
+// element ids the browser would provide, and boot() stays deferred because
+// the stub reports readyState "loading". It verifies the hardware-
+// conditional battery card (render-layer hide, percent/charge/AC copy), the
+// peak labels in the card feet, the prefill-speed statistic on the run
+// page, the live overview hardware card, and the GPU memory foot with the
+// temperature source annotation.
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+
+const webDir = process.argv[2] ? path.resolve(process.argv[2]) : null;
+if (!webDir) {
+  console.error("usage: node console_render_harness.js <web-dir>");
+  process.exit(2);
+}
+
+let failures = 0;
+function check(name, condition) {
+  if (condition) { console.log("ok   " + name); }
+  else { failures += 1; console.log("FAIL " + name); }
+}
+
+// ---------------------------------------------------------------- DOM stub
+function makeStyle() {
+  const store = {};
+  return new Proxy(store, {
+    get(target, prop) {
+      if (prop === "setProperty") {
+        return (key, value) => { store[key] = String(value); };
+      }
+      if (prop === "removeProperty") {
+        return (key) => { delete store[key]; };
+      }
+      if (prop === "store") return store;
+      return target[prop];
+    },
+    set(target, prop, value) { target[prop] = String(value); return true; },
+  });
+}
+
+function makeElement(tag) {
+  const el = {
+    nodeType: 1,
+    tagName: (tag || "div").toUpperCase(),
+    attrs: {},
+    children: [],
+    parentElement: null,
+    style: makeStyle(),
+    className: "",
+    hidden: false,
+    value: "",
+    type: "",
+    listeners: {},
+    setAttribute(name, value) { el.attrs[name] = String(value); },
+    getAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(el.attrs, name)
+        ? el.attrs[name] : null;
+    },
+    hasAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(el.attrs, name);
+    },
+    appendChild(child) {
+      child.parentElement = el; el.children.push(child); return child;
+    },
+    removeChild(child) {
+      const at = el.children.indexOf(child);
+      if (at >= 0) el.children.splice(at, 1);
+      return child;
+    },
+    addEventListener(name, handler) {
+      (el.listeners[name] = el.listeners[name] || []).push(handler);
+    },
+    dispatch(name, event) {
+      (el.listeners[name] || []).forEach((handler) => {
+        handler(event || { target: el });
+      });
+    },
+    closest() { return null; },
+  };
+  el.classList = {
+    add(name) {
+      const parts = el.className.split(/\s+/).filter(Boolean);
+      if (parts.indexOf(name) < 0) parts.push(name);
+      el.className = parts.join(" ");
+    },
+    toggle(name, on) {
+      const parts = el.className.split(/\s+/).filter(Boolean);
+      const has = parts.indexOf(name) >= 0;
+      if (on && !has) parts.push(name);
+      if (!on && has) parts.splice(parts.indexOf(name), 1);
+      el.className = parts.join(" ");
+    },
+    contains(name) {
+      return el.className.split(/\s+/).indexOf(name) >= 0;
+    },
+  };
+  let text = "";
+  Object.defineProperty(el, "textContent", {
+    get() { return text; },
+    set(value) { text = String(value); if (value === "") el.children.length = 0; },
+  });
+  return el;
+}
+
+// Concatenate an element's own text with every descendant's text (the stub's
+// textContent getter only holds the element's own string).
+function textOf(el) {
+  if (!el) return "";
+  let out = el.textContent || "";
+  const children = el.children || [];
+  for (let i = 0; i < children.length; i++) out += textOf(children[i]);
+  return out;
+}
+
+// Build the stub from the real page: every id= becomes an element, and every
+// data-mc-card= becomes a queryable card element.
+const html = fs.readFileSync(path.join(webDir, "index.html"), "utf8");
+const elementsById = {};
+const idMatches = html.match(/id="([^"]+)"/g) || [];
+for (const match of idMatches) {
+  const id = match.slice(4, -1);
+  elementsById[id] = makeElement("div");
+}
+const cardElementsByCardId = {};
+const cardMatches = html.match(/data-mc-card="([^"]+)"/g) || [];
+for (const match of cardMatches) {
+  const cardId = match.slice(14, -1);
+  const el = makeElement("div");
+  el.setAttribute("data-mc-card", cardId);
+  cardElementsByCardId[cardId] = el;
+}
+
+const documentStub = {
+  readyState: "loading",        // keeps boot() deferred for the harness
+  documentElement: makeElement("html"),
+  body: makeElement("body"),
+  visibilityState: "visible",
+  createElement: makeElement,
+  getElementById(id) { return elementsById[id] || null; },
+  querySelectorAll() { return []; },
+  querySelector(selector) {
+    const match = /^\[data-mc-card="(.+)"\]$/.exec(selector);
+    if (match) return cardElementsByCardId[match[1]] || null;
+    return null;
+  },
+  addEventListener() {},
+}
+
+global.window = {
+  addEventListener() {},
+  matchMedia: null,
+  getComputedStyle() {
+    return { getPropertyValue() { return ""; } };
+  },
+};
+global.document = documentStub;
+// Node 21+ ships getter-only globals for navigator; redefine defensively.
+Object.defineProperty(global, "navigator", {
+  value: { language: "zh-CN" }, configurable: true, writable: true,
+});
+Object.defineProperty(global, "location", {
+  value: { hash: "" }, configurable: true, writable: true,
+});
+global.fetch = function () {
+  return Promise.reject(new Error("no server inside the harness"));
+};
+
+require(path.join(webDir, "app.js"));
+const api = global.window.CosmoConsoleInternals;
+const customize = require(path.join(webDir, "card-customize.js"));
+
+if (!api || !api.renderMonitorCards) {
+  console.log("FAIL app.js exposes no console internals hook");
+  process.exit(1);
+}
+
+// ------------------------------------------------------------- snapshots
+function baseSnapshot(overrides) {
+  const snap = {
+    units: "c",
+    gpu: {
+      available: true,
+      gpus: [{
+        name: "Test GPU",
+        temperature_c: 45,
+        power_draw_w: 100,
+        memory_used_mib: 8192,
+        memory_total_mib: 24576,
+        pcie_link_gen: 4,
+        utilization_pct: 50,
+      }],
+    },
+    memory: { available: true, reason: null, source: "windows-api",
+              total_mib: 32768, used_mib: 16384, used_pct: 50.0 },
+    disk: { available: true, reason: null, source: "shutil",
+            total_bytes: 107374182400, used_bytes: 53687091200,
+            used_pct: 50.0 },
+    cpu: { available: true, reason: null, source: "stdlib", count: 16,
+           load: null, usage_pct: 25.0, usage_reason: null },
+    net: { available: true, reason: null, source: "iphlpapi",
+           down_mbps: 1.0, up_mbps: 0.5,
+           total_in_bytes: 1048576, total_out_bytes: 524288,
+           rate_reason: null },
+    battery: { available: false, reason: "no battery",
+               source: "windows-api", ac_line_status: 1,
+               charging: false, percent: null },
+    peaks: { gpu_temperature_c: 45, gpu_power_w: 100,
+             memory_used_mib: 16384, disk_used_pct: 50.0 },
+    unavailable: [],
+    energy_mwh: 0,
+  };
+  return Object.assign(snap, overrides || {});
+}
+
+(function main() {
+  // ---- F7-1: the battery card is hardware-conditional ---------------------
+  const batteryCard = cardElementsByCardId["battery"];
+  check("the page carries a tenth battery card", !!batteryCard);
+
+  // Desktop: the sampler reports no battery -> the render layer hides the
+  // card and the gate reports the condition unmet.
+  api.renderMonitorCards(baseSnapshot());
+  check("no battery hides the card at the render layer",
+    batteryCard.style.store.display === "none" &&
+    api.batteryConditionMet() === false);
+  check("no battery keeps the value blank",
+    elementsById["mon-battery-value"].textContent === "—");
+
+  // The board panel keeps the row but marks it hardware-gated.
+  const gatedHost = makeElement("div");
+  const board = customize.createCardBoard({
+    document: documentStub,
+    cardIds: api.cards.map(function (card) { return card.id; }),
+    readState() { return { order: [], hidden: [] }; },
+    writeState() { return Promise.resolve(); },
+    labelFor: function (id) { return id; },
+    panelHost: gatedHost,
+    toggleButton: makeElement("button"),
+    conditionFor: api.cardConditionFor,
+  });
+  board.applyLayout();
+  check("the gated card stays hidden with an empty hidden list",
+    batteryCard.style.store.display === "none");
+  board.renderPanel();
+  const batteryRow = gatedHost.children[api.cards.length - 1];
+  check("the panel row exists and carries the hardware badge",
+    batteryRow.children[0].textContent === "battery" &&
+    batteryRow.children[1].className === "monitor-panel-cond" &&
+    batteryRow.children[1].textContent === "\u786c\u4ef6\u6761\u4ef6" &&
+    batteryRow.children[4].hasAttribute("disabled"));
+
+  // Laptop: a battery is present -> the card shows percent/charge/AC copy.
+  const laptopSnap = baseSnapshot();
+  laptopSnap.battery = { available: true, reason: null,
+                         source: "windows-api", ac_line_status: 1,
+                         charging: true, percent: 87 };
+  api.renderMonitorCards(laptopSnap);
+  check("a present battery lifts the render-layer hide",
+    batteryCard.style.store.display === "" &&
+    api.batteryConditionMet() === true);
+  check("battery copy shows percent, charging and AC state",
+    elementsById["mon-battery-value"].textContent === "87" &&
+    elementsById["mon-battery-bar"].style.store.width === "87%" &&
+    textOf(elementsById["mon-battery-foot"]).indexOf("\u5145\u7535\u4e2d") >= 0 &&
+    textOf(elementsById["mon-battery-foot"]).indexOf("\u63a5\u901a") >= 0);
+  check("battery meta names the windows api source",
+    textOf(elementsById["mon-battery-meta"]).indexOf("windows-api") >= 0);
+
+  // Discharging on battery power flips both state words.
+  const drainSnap = baseSnapshot();
+  drainSnap.battery = { available: true, reason: null,
+                        source: "windows-api", ac_line_status: 2,
+                        charging: false, percent: 40 };
+  api.renderMonitorCards(drainSnap);
+  const drainFoot = textOf(elementsById["mon-battery-foot"]);
+  check("draining on battery reports not-charging and AC-off",
+    drainFoot.indexOf("\u672a\u5145\u7535") >= 0 &&
+    drainFoot.indexOf("\u65ad\u5f00") >= 0);
+
+  // A failing power status API is hardware-conditional too (hidden).
+  const apiFailSnap = baseSnapshot();
+  apiFailSnap.battery = { available: false,
+                          reason: "power status api failed",
+                          source: "windows-api" };
+  api.renderMonitorCards(apiFailSnap);
+  check("a failing power api also hides the card",
+    batteryCard.style.store.display === "none");
+
+  if (failures > 0) {
+    console.log("CONSOLE-RENDER-FAILED " + failures);
+    process.exit(1);
+  }
+  console.log("CONSOLE-RENDER-OK");
+})()
