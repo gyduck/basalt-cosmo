@@ -13,8 +13,8 @@ import unittest
 import urllib.request
 import zipfile
 
-from tephra.app import TephraApp
-from tephra.engine_manage import BUILTIN_SOURCES, environment_status
+from cosmo.app import CosmoApp
+from cosmo.engine_manage import BUILTIN_SOURCES, environment_status
 
 
 def file_url(path: str) -> str:
@@ -25,7 +25,7 @@ class EngineManageTestCase(unittest.TestCase):
     """Shared fixture: temp workspace, engine_root with fake versions."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-m4-")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-m4-")
         self.root = os.path.join(self.tmp, "engines")
         for name in ("1.0.0", "2.0.0"):
             version_dir = os.path.join(self.root, name)
@@ -35,7 +35,7 @@ class EngineManageTestCase(unittest.TestCase):
             with open(os.path.join(version_dir, "weights.bin"), "w") as fh:
                 fh.write("x" * 128)
         os.makedirs(os.path.join(self.root, "not-a-version"))
-        self.app = TephraApp(os.path.join(self.tmp, "data"), service_mode="web")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"), service_mode="web")
         self.app.settings.update({
             "engine_root": self.root,
             "engine_dir": os.path.join(self.root, "1.0.0"),
@@ -237,7 +237,7 @@ class ActivateRemoveImportTests(EngineManageTestCase):
 
 class EnvironmentStatusTests(unittest.TestCase):
     def test_reasons(self):
-        tmp = tempfile.mkdtemp(prefix="tephra-env-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-env-")
         try:
             self.assertFalse(environment_status(tmp, "")["ok"])
             with open(os.path.join(tmp, "engine.py"), "w") as fh:
@@ -256,12 +256,12 @@ class HttpSurfaceTests(unittest.TestCase):
     """The /api/engines and /api/fix endpoints over real HTTP."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-m4h-")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-m4h-")
         self.root = os.path.join(self.tmp, "engines")
         os.makedirs(os.path.join(self.root, "8.0.0"))
         with open(os.path.join(self.root, "8.0.0", "engine.py"), "w") as fh:
             fh.write("pass")
-        self.app = TephraApp(os.path.join(self.tmp, "data"), service_mode="web")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"), service_mode="web")
         self.app.settings.update({"engine_root": self.root,
                                   "engine_dir": os.path.join(self.root, "8.0.0")},
                                  privileged=True)

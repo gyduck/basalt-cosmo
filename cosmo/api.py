@@ -17,7 +17,7 @@ import time
 from . import web_access
 from .i18n import TRANSLATIONS
 from .settings_schema import SettingsValueError
-from .webserver import ApiError, RawBytes, TephraHttpService
+from .webserver import ApiError, RawBytes, CosmoHttpService
 
 
 def machine_info() -> dict:
@@ -32,13 +32,13 @@ def machine_info() -> dict:
 
 
 class CoreApi:
-    """Registers the core endpoints on an TephraHttpService.
+    """Registers the core endpoints on a CosmoHttpService.
 
     The app object supplies: settings store, session manager, engine status
     holder, heartbeat bookkeeping and the resolved service mode.
     """
 
-    def __init__(self, service: TephraHttpService, app):
+    def __init__(self, service: CosmoHttpService, app):
         self.app = app
         service.route("GET", "/api/state", self.get_state)
         service.route("GET", "/api/settings", self.get_settings)
@@ -130,7 +130,7 @@ class CoreApi:
     def i18n_data(self, request):
         """Serve the tested Python dictionaries to the console scripts."""
         import json as _json
-        body = "window.TEPHRA_I18N = " + _json.dumps(
+        body = "window.COSMO_I18N = " + _json.dumps(
             TRANSLATIONS, ensure_ascii=False) + ";\n"
         return 200, RawBytes(body.encode("utf-8"),
                              "application/javascript; charset=utf-8")

@@ -1,4 +1,4 @@
-"""Registry of every persisted Tephra settings key.
+"""Registry of every persisted Basalt Cosmo settings key.
 
 Each key is described by one ``FieldSpec``: its storage type, factory value,
 and the guards checked on write.

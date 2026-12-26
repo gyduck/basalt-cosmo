@@ -15,12 +15,12 @@ import unittest
 import urllib.error
 import urllib.request
 
-from tephra.app import TephraApp
-from tephra.chat import ChatService
-from tephra.i18n import TRANSLATIONS
+from cosmo.app import CosmoApp
+from cosmo.chat import ChatService
+from cosmo.i18n import TRANSLATIONS
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))), "tephra", "web")
+    os.path.abspath(__file__))), "cosmo", "web")
 
 
 def _read(name):
@@ -30,8 +30,8 @@ def _read(name):
 
 class ChatRelayTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-f2-")
-        self.app = TephraApp(os.path.join(self.tmp, "data"),
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-f2-")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"),
                              service_mode="web")
         self.calls = []
 
@@ -93,8 +93,8 @@ class ChatRelayTests(unittest.TestCase):
 
 class ChatHttpTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-f2h-")
-        self.app = TephraApp(os.path.join(self.tmp, "data"),
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-f2h-")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"),
                              service_mode="web")
 
         def fake_fetch(url, payload, headers):

@@ -1,5 +1,5 @@
 // Console controller: hash routing, state polling, settings forms, login,
-// and language application on top of window.TephraI18n.
+// and language application on top of window.CosmoI18n.
 (function () {
   "use strict";
 
@@ -10,8 +10,8 @@
   function $(id) { return document.getElementById(id); }
 
   function t(text) {
-    return window.TephraI18n ? window.TephraI18n.translate(text,
-      window.TephraI18n.locale()) : text;
+    return window.CosmoI18n ? window.CosmoI18n.translate(text,
+      window.CosmoI18n.locale()) : text;
   }
 
   // ------------------------------------------------------------ routing
@@ -54,7 +54,7 @@
     $("ov-version").textContent = engine.version || "—";
     var phase = PHASE_KEYS[engine.phase] || "空闲";
     var phaseNode = $("ov-phase");
-    if (window.TephraI18n) window.TephraI18n.rememberSource(phaseNode, phase);
+    if (window.CosmoI18n) window.CosmoI18n.rememberSource(phaseNode, phase);
     phaseNode.textContent = phase;
     $("ov-model").textContent = (state.settings || {}).auto_model || "—";
     var models = state.models || [];
@@ -66,7 +66,7 @@
   function pollState() {
     api("GET", "/api/state").then(function (state) {
       renderOverview(state);
-      window.TEPHRA_STATE = state;
+      window.COSMO_STATE = state;
       renderEngineState(state);
       renderRunStats();
     }).catch(function () { /* console survives a missed poll */ });
@@ -348,8 +348,8 @@
       host.appendChild(sep);
       var value = document.createElement("span");
       value.className = "stat-value";
-      if (window.TephraI18n) {
-        window.TephraI18n.rememberSource(value, rows[i][1]);
+      if (window.CosmoI18n) {
+        window.CosmoI18n.rememberSource(value, rows[i][1]);
       }
       value.textContent = rows[i][1];
       host.appendChild(value);
@@ -677,12 +677,12 @@
 
   function applyResolvedLocale(preferred) {
     var locale = (preferred === "system") ? resolveSystemLocale() : preferred;
-    if (window.TephraI18n) window.TephraI18n.apply(locale);
+    if (window.CosmoI18n) window.CosmoI18n.apply(locale);
   }
 
   // ----------------------------------------------------------------- boot
   function boot() {
-    if (window.TephraI18n) window.TephraI18n.start();
+    if (window.CosmoI18n) window.CosmoI18n.start();
     api("GET", "/api/settings").then(function (view) {
       var settings = view.settings || {};
       applyTheme(settings.theme);

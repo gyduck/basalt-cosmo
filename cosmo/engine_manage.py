@@ -31,8 +31,8 @@ from .engine_versions import (compare_versions, find_engine_executable,
 # Built-in update-source candidates (A2). The first entry is this project's
 # own source; further slots stay for the user to fill in.
 BUILTIN_SOURCES = (
-    {"id": "tephra", "label": "Tephra project update source",
-     "url": "https://tephra-project.github.io/engines/manifest.json"},
+    {"id": "cosmo", "label": "Basalt Cosmo project update source",
+     "url": "https://cosmo-project.github.io/engines/manifest.json"},
 )
 
 DOWNLOAD_CHUNK = 65536
@@ -164,7 +164,7 @@ class EngineManager:
 
     # ------------------------------------------------------------- sources
     def _http_fetch(self, url: str):
-        req = urllib.request.Request(url, headers={"User-Agent": "tephra-launcher"})
+        req = urllib.request.Request(url, headers={"User-Agent": "cosmo-launcher"})
         with urllib.request.urlopen(req, timeout=15) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
@@ -326,7 +326,7 @@ class EngineManager:
             os.makedirs(staging, exist_ok=True)
             zip_path = os.path.join(staging, "%s.zip" % job.version)
             request = urllib.request.Request(
-                job.url, headers={"User-Agent": "tephra-launcher"})
+                job.url, headers={"User-Agent": "cosmo-launcher"})
             with urllib.request.urlopen(request, timeout=30) as resp:
                 length = resp.headers.get("Content-Length")
                 job.total = int(length) if length else 0

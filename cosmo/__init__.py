@@ -1,6 +1,6 @@
-"""Tephra -- a local inference engine launcher for Windows.
+"""Basalt Cosmo -- a local inference engine launcher for Windows.
 
-Tephra is a single-process launcher: it embeds an HTTP service that serves a
+Basalt Cosmo is a single-process launcher: it embeds an HTTP service that serves a
 local web console and a JSON API, manages engine versions as child processes,
 and keeps all persistent state in a JSON-backed workspace directory.
 
@@ -10,4 +10,4 @@ code and every string here was written independently for this project.
 """
 
 __version__ = "0.1.0"
-APP_NAME = "Tephra"
+APP_NAME = "Basalt Cosmo"

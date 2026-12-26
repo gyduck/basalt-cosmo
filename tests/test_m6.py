@@ -13,12 +13,12 @@ import unittest
 import urllib.error
 import urllib.request
 
-from tephra.app import TephraApp
-from tephra.chat import ChatService
-from tephra.engine_control import EngineController
-from tephra.hw import (HardwareSampler, celsius_to_fahrenheit,
+from cosmo.app import CosmoApp
+from cosmo.chat import ChatService
+from cosmo.engine_control import EngineController
+from cosmo.hw import (HardwareSampler, celsius_to_fahrenheit,
                        parse_nvidia_smi)
-from tephra.models_manage import ModelManager
+from cosmo.models_manage import ModelManager
 
 
 SMI_FIXTURE = (
@@ -29,11 +29,11 @@ SMI_FIXTURE = (
 
 class ModelTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-m6-")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-m6-")
         self.root = os.path.join(self.tmp, "models")
         os.makedirs(os.path.join(self.root, "alpha"))
         os.makedirs(os.path.join(self.root, "beta"))
-        self.app = TephraApp(os.path.join(self.tmp, "data"), service_mode="web")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"), service_mode="web")
         self.app.settings.set("models_dirs", [self.root])
         self.mgr = self.app.models
 
@@ -74,8 +74,8 @@ class ModelTests(unittest.TestCase):
 
 class ChatTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-chat-")
-        self.app = TephraApp(os.path.join(self.tmp, "data"), service_mode="web")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-chat-")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"), service_mode="web")
         self.calls = []
 
         def fake_fetch(url, payload, headers):
@@ -123,8 +123,8 @@ class ChatTests(unittest.TestCase):
 
 class HardwareTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-hw-")
-        self.app = TephraApp(os.path.join(self.tmp, "data"), service_mode="web")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-hw-")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"), service_mode="web")
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -186,10 +186,10 @@ class HardwareTests(unittest.TestCase):
 
 class LogAndHttpTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-m6h-")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-m6h-")
         self.root = os.path.join(self.tmp, "models")
         os.makedirs(os.path.join(self.root, "alpha"))
-        self.app = TephraApp(os.path.join(self.tmp, "data"), service_mode="web")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"), service_mode="web")
         self.app.settings.set("models_dirs", [self.root])
         self.server = self.app.start(port=0)
         self.server.start_background()

@@ -13,21 +13,22 @@ import tempfile
 import unittest
 import urllib.request
 
-from tephra.app import TephraApp
-from tephra.i18n import (LOCALES, SOURCE_LOCALE, TRANSLATIONS,
+from cosmo.app import CosmoApp
+from cosmo.i18n import (LOCALES, SOURCE_LOCALE, TRANSLATIONS,
                          resolve_system_locale, reverse_map, roundtrip,
                          translate)
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))), "tephra", "web")
+    os.path.abspath(__file__))), "cosmo", "web")
 
 # Technical strings that intentionally stay untranslated.
 # Technical strings that intentionally stay untranslated: brand, theme and
 # locale identifiers are standard tags, not prose.
 # Technical strings that intentionally stay untranslated: brand, theme and
 # locale identifiers are standard tags, not prose.
-WHITELIST = {"Tephra", "auto", "light", "dark", "zh-CN", "zh-TW",
-             "en", "ja", "\u2014", "\u00b0C", "\u00b0F", ""}
+WHITELIST = {"Basalt Cosmo", "auto", "light", "dark", "zh-CN", "zh-TW",
+             "en", "ja", "\u2014", "\u00b0C", "\u00b0F", "",
+             "Basalt Cosmo \u2014 MIT License \u2014 行为参考 Hjialiang/basalt-launcher(Apache-2.0),实现独立编写"}
 
 
 def visible_strings(html: str) -> set:
@@ -94,8 +95,8 @@ class ConsoleServingTests(unittest.TestCase):
     """Assets and the generated dictionary script over real HTTP."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-m5-")
-        self.app = TephraApp(os.path.join(self.tmp, "data"),
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-m5-")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"),
                              ui_dir=WEB_DIR, service_mode="web")
         self.server = self.app.start(port=0)
         self.server.start_background()
@@ -122,9 +123,9 @@ class ConsoleServingTests(unittest.TestCase):
         status, ctype, body = self._get("/i18n-data.js")
         self.assertEqual(status, 200)
         self.assertIn("application/javascript", ctype)
-        self.assertIn(b"window.TEPHRA_I18N", body)
+        self.assertIn(b"window.COSMO_I18N", body)
         payload = body.decode("utf-8")
-        payload = payload[len("window.TEPHRA_I18N = "):].rstrip(";\n")
+        payload = payload[len("window.COSMO_I18N = "):].rstrip(";\n")
         served = json.loads(payload)
         self.assertEqual(served, TRANSLATIONS)
 

@@ -10,12 +10,12 @@
 // The factory below is what the page evaluates. It is also callable with
 // an injected environment (dictionary, DOM, observer factory), which is how
 // the Node-level module tests drive this logic without a browser.
-function createTephraI18n(env) {
+function createCosmoI18n(env) {
   "use strict";
 
   var win = env.window;
   var doc = env.document;
-  var DICT = win.TEPHRA_I18N || {};
+  var DICT = win.COSMO_I18N || {};
   var sourceMemory = new WeakMap();   // node -> original source text
   var currentLocale = "zh-CN";
 
@@ -109,7 +109,7 @@ function createTephraI18n(env) {
     }
   });
 
-  win.TephraI18n = {
+  win.CosmoI18n = {
     apply: apply,
     translate: translateText,
     rememberSource: rememberSource,
@@ -119,14 +119,14 @@ function createTephraI18n(env) {
         { subtree: true, childList: true, characterData: true });
     },
   };
-  return win.TephraI18n;
+  return win.CosmoI18n;
 }
 
 (function () {
   if (typeof window === "undefined" || typeof document === "undefined") {
     return;   // Node harness context: the factory is picked up via module.exports
   }
-  createTephraI18n({
+  createCosmoI18n({
     window: window,
     document: document,
     MutationObserver: MutationObserver,
@@ -135,6 +135,6 @@ function createTephraI18n(env) {
 })();
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { createTephraI18n: createTephraI18n };
+  module.exports = { createCosmoI18n: createCosmoI18n };
 }
 

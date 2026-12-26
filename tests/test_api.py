@@ -1,6 +1,6 @@
 """Milestone 2 tests: core API endpoints and static serving.
 
-Every test boots a real TephraApp on an ephemeral port inside a temporary
+Every test boots a real CosmoApp on an ephemeral port inside a temporary
 workspace directory, so no state leaks between cases and the whole assembly
 (store + sessions + router + static mount) is exercised end to end.
 """
@@ -13,24 +13,24 @@ import unittest
 import urllib.error
 import urllib.request
 
-from tephra.app import TephraApp
-from tephra.settings_store import SettingsStore
+from cosmo.app import CosmoApp
+from cosmo.settings_store import SettingsStore
 
 
 class ApiTestCase(unittest.TestCase):
     """Base case: one launcher instance per test, on a random port."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-test-")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-test-")
         self.data_dir = os.path.join(self.tmp, "data")
         self.ui_dir = os.path.join(self.tmp, "ui")
         os.makedirs(os.path.join(self.ui_dir, "sub"))
         self._put(os.path.join(self.ui_dir, "index.html"),
-                  "<html><body>tephra home</body></html>")
+                  "<html><body>cosmo home</body></html>")
         self._put(os.path.join(self.ui_dir, "sub", "index.html"),
-                  "<html><body>tephra sub</body></html>")
+                  "<html><body>cosmo sub</body></html>")
         self._put(os.path.join(self.ui_dir, "note.txt"), "plain bytes")
-        self.app = TephraApp(self.data_dir, ui_dir=self.ui_dir,
+        self.app = CosmoApp(self.data_dir, ui_dir=self.ui_dir,
                              service_mode="web")
         self.server = self.app.start(port=0)
         self.server.start_background()
@@ -217,10 +217,10 @@ class StaticServingTests(ApiTestCase):
         status, ctype, raw, _ = self.get("/")
         self.assertEqual(status, 200)
         self.assertIn("text/html", ctype)
-        self.assertIn(b"tephra home", raw)
+        self.assertIn(b"cosmo home", raw)
         status, ctype, raw, _ = self.get("/sub/")
         self.assertEqual(status, 200)
-        self.assertIn(b"tephra sub", raw)
+        self.assertIn(b"cosmo sub", raw)
 
     def test_plain_file(self):
         status, ctype, raw, _ = self.get("/note.txt")
@@ -250,13 +250,13 @@ class ServiceModeTests(unittest.TestCase):
     """Mode resolution follows maintenance answer A3; no server needed."""
 
     def _make(self, tmp, mode=None, window_mode=None):
-        app = TephraApp(os.path.join(tmp, "d"), service_mode=mode)
+        app = CosmoApp(os.path.join(tmp, "d"), service_mode=mode)
         if window_mode is not None:
             app.settings.set("window_mode", window_mode)
         return app
 
     def test_explicit_modes(self):
-        tmp = tempfile.mkdtemp(prefix="tephra-mode-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-mode-")
         try:
             self.assertEqual(self._make(tmp, mode="headless").service_mode,
                              "headless")
@@ -267,23 +267,23 @@ class ServiceModeTests(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_derived_from_window_mode(self):
-        tmp = tempfile.mkdtemp(prefix="tephra-mode-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-mode-")
         try:
-            app = TephraApp(os.path.join(tmp, "d"))
+            app = CosmoApp(os.path.join(tmp, "d"))
             self.assertEqual(app.service_mode, "window")  # default edge
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-        from tephra.app import derive_service_mode
+        from cosmo.app import derive_service_mode
         self.assertEqual(derive_service_mode("edge"), "window")
         self.assertEqual(derive_service_mode("browser"), "window")
         self.assertEqual(derive_service_mode("window"), "window")
         self.assertEqual(derive_service_mode("none-of-those"), "web")
 
     def test_bad_mode_rejected(self):
-        tmp = tempfile.mkdtemp(prefix="tephra-mode-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-mode-")
         try:
             with self.assertRaises(ValueError):
-                TephraApp(os.path.join(tmp, "d"), service_mode="sleepy")
+                CosmoApp(os.path.join(tmp, "d"), service_mode="sleepy")
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

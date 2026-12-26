@@ -1,6 +1,6 @@
 """Assembly layer: wires store, sessions, engine status and the HTTP service.
 
-TephraApp owns the runtime objects of one launcher instance and exposes the
+CosmoApp owns the runtime objects of one launcher instance and exposes the
 pieces the API and the (future) watchdog need: the settings store, the
 session manager, an engine status holder, heartbeat bookkeeping and the
 resolved service mode. The service mode follows maintenance answer A3:
@@ -28,7 +28,7 @@ from .tools import ExternalToolsStore
 from .session import SessionManager
 from .settings_store import SettingsStore
 from .watchdog import Watchdog
-from .webserver import TephraHttpService, TephraServer
+from .webserver import CosmoHttpService, CosmoServer
 
 WINDOW_MODES = ("edge", "browser", "window")
 
@@ -43,7 +43,7 @@ def derive_service_mode(window_mode: str) -> str:
     return "window" if window_mode in WINDOW_MODES else "web"
 
 
-class TephraApp:
+class CosmoApp:
     def __init__(self, data_dir: str, ui_dir: Optional[str] = None,
                  service_mode: Optional[str] = None):
         self.data_dir = os.path.abspath(data_dir)
@@ -69,9 +69,9 @@ class TephraApp:
                 str(self.settings.get("window_mode")))
         else:
             raise ValueError("service_mode must be window, web or headless")
-        self.service = TephraHttpService(static_dir=ui_dir)
+        self.service = CosmoHttpService(static_dir=ui_dir)
         CoreApi(self.service, self)
-        self._server: Optional[TephraServer] = None
+        self._server: Optional[CosmoServer] = None
         self.rebind_error: Optional[str] = None
         self._launch_host: Optional[str] = None
         self._port_override: Optional[int] = None
@@ -193,7 +193,7 @@ class TephraApp:
         if server.host == wanted_host and server.port == wanted_port:
             return None
         try:
-            replacement = TephraServer(self.service, host=wanted_host,
+            replacement = CosmoServer(self.service, host=wanted_host,
                                        port=wanted_port)
         except OSError as exc:
             return "console rebind failed: %s" % exc
@@ -218,7 +218,7 @@ class TephraApp:
         return self._stopped_event.wait(timeout)
 
     # ---------------------------------------------------------------- server
-    def start(self, host: str = LOOPBACK_BIND, port: Optional[int] = None) -> TephraServer:
+    def start(self, host: str = LOOPBACK_BIND, port: Optional[int] = None) -> CosmoServer:
         if self._server is not None:
             return self._server
         self._launch_host = host
@@ -229,7 +229,7 @@ class TephraApp:
         if self.settings.get("web_lan"):
             bind_host = LAN_BIND   # a saved LAN flip applies from the first boot
         chosen = port if port is not None else int(self.settings.get("ui_port"))
-        self._server = TephraServer(self.service, host=bind_host, port=chosen)
+        self._server = CosmoServer(self.service, host=bind_host, port=chosen)
         self._console_serving = True
         self._stopped_event.clear()
         return self._server

@@ -15,19 +15,19 @@ import tempfile
 import unittest
 import urllib.request
 
-from tephra.app import TephraApp
-from tephra.i18n import TRANSLATIONS, translate
+from cosmo.app import CosmoApp
+from cosmo.i18n import TRANSLATIONS, translate
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WEB_DIR = os.path.join(REPO_ROOT, "tephra", "web")
+WEB_DIR = os.path.join(REPO_ROOT, "cosmo", "web")
 HARNESS = os.path.join(REPO_ROOT, "tests", "js", "observer_harness.js")
 NODE = shutil.which("node")
 
 
 class I18nConsistencyTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-f4-")
-        self.app = TephraApp(os.path.join(self.tmp, "data"),
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-f4-")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"),
                              service_mode="web")
         self.server = self.app.start(port=0)
         self.server.start_background()
@@ -47,12 +47,12 @@ class I18nConsistencyTests(unittest.TestCase):
     def test_payload_shape(self):
         ctype, payload = self._served_payload()
         self.assertIn("javascript", ctype)
-        self.assertTrue(payload.startswith("window.TEPHRA_I18N = "))
+        self.assertTrue(payload.startswith("window.COSMO_I18N = "))
         self.assertTrue(payload.endswith(";\n"))
 
     def test_served_matches_module_dictionaries(self):
         _, payload = self._served_payload()
-        served = json.loads(payload[len("window.TEPHRA_I18N = "):]
+        served = json.loads(payload[len("window.COSMO_I18N = "):]
                             .rstrip(";\n"))
         self.assertEqual(served, TRANSLATIONS)
         # every translation the Python side computes is present verbatim
@@ -65,7 +65,7 @@ class I18nConsistencyTests(unittest.TestCase):
         if not NODE:
             self.skipTest("node.js not installed")
         _, payload = self._served_payload()
-        served = json.loads(payload[len("window.TEPHRA_I18N = "):]
+        served = json.loads(payload[len("window.COSMO_I18N = "):]
                             .rstrip(";\n"))
         fixture = os.path.join(self.tmp, "fixture")
         os.makedirs(fixture)

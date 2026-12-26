@@ -1,10 +1,10 @@
 import os, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tephra.app import TephraApp
-from tephra.chat import ChatService
+from cosmo.app import CosmoApp
+from cosmo.chat import ChatService
 
-tmp = tempfile.mkdtemp(prefix="tephra-live-")
-app = TephraApp(os.path.join(tmp, "data"), ui_dir=os.path.join(os.path.dirname(os.path.abspath(__file__)), "tephra", "web"), service_mode="web")
+tmp = tempfile.mkdtemp(prefix="cosmo-live-")
+app = CosmoApp(os.path.join(tmp, "data"), ui_dir=os.path.join(os.path.dirname(os.path.abspath(__file__)), "cosmo", "web"), service_mode="web")
 # a model package so the run page select has content
 models_root = os.path.join(tmp, "models")
 os.makedirs(os.path.join(models_root, "demo-model"))

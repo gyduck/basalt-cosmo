@@ -29,7 +29,7 @@ def is_elevated() -> bool:
 
 class InstanceLockedError(RuntimeError):
     def __init__(self, pid: int):
-        super().__init__("another tephra instance holds the lock (pid %d)" % pid)
+        super().__init__("another cosmo instance holds the lock (pid %d)" % pid)
         self.pid = pid
 
 
@@ -118,7 +118,7 @@ class AutostartRegistrar:
     packaged executable; the command line it runs is written into the file.
     """
 
-    ENTRY_NAME = "tephra.cmd"
+    ENTRY_NAME = "cosmo.cmd"
 
     def __init__(self, folder_fn: Optional[Callable[[], str]] = None):
         self._folder = folder_fn or self._default_folder
@@ -142,7 +142,7 @@ class AutostartRegistrar:
         folder = self._folder()
         os.makedirs(folder, exist_ok=True)
         with open(self.entry_path(), "w", encoding="utf-8") as fh:
-            fh.write("@echo off\nrem Tephra autostart entry\n" + command + "\n")
+            fh.write("@echo off\nrem Basalt Cosmo autostart entry\n" + command + "\n")
         return {"ok": True, "message": "autostart registered",
                 "path": self.entry_path()}
 

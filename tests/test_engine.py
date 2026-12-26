@@ -16,12 +16,12 @@ import unittest
 import urllib.error
 import urllib.request
 
-from tephra.app import TephraApp
-from tephra.engine_control import EngineController, port_is_busy
-from tephra.engine_versions import (compare_versions, find_engine_executable,
+from cosmo.app import CosmoApp
+from cosmo.engine_control import EngineController, port_is_busy
+from cosmo.engine_versions import (compare_versions, find_engine_executable,
                                     newest_version_name, parse_version,
                                     resolve_engine_dir)
-from tephra.watchdog import Watchdog
+from cosmo.watchdog import Watchdog
 
 
 GOOD_ENGINE_LINES = [
@@ -86,7 +86,7 @@ class VersionResolutionTests(unittest.TestCase):
         self.assertEqual(newest_version_name(["notes"]), None)
 
     def test_resolve_engine_dir(self):
-        tmp = tempfile.mkdtemp(prefix="tephra-ver-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-ver-")
         try:
             repo = os.path.join(tmp, "engines")
             for name in ("1.0.0", "1.2.0", "2.0-rc1", "misc-notes"):
@@ -105,7 +105,7 @@ class VersionResolutionTests(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_find_engine_executable(self):
-        tmp = tempfile.mkdtemp(prefix="tephra-exe-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-exe-")
         try:
             with open(os.path.join(tmp, "engine.py"), "w") as fh:
                 fh.write("pass")
@@ -127,7 +127,7 @@ class EngineControlTests(unittest.TestCase):
     """Lifecycle against a generated engine.py stub."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-ctl-")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-ctl-")
         self.data_dir = os.path.join(self.tmp, "data")
         self.repo = os.path.join(self.tmp, "engines")
         version_dir = os.path.join(self.repo, "9.9.9")
@@ -136,7 +136,7 @@ class EngineControlTests(unittest.TestCase):
         self.models_dir = os.path.join(self.tmp, "models")
         os.makedirs(os.path.join(self.models_dir, "pkg-one"))
         self.port = free_port()
-        self.app = TephraApp(self.data_dir, service_mode="web")
+        self.app = CosmoApp(self.data_dir, service_mode="web")
         self.app.settings.update({
             "engine_dir": self.repo,
             "python": sys.executable,
@@ -216,9 +216,9 @@ class WatchdogModeTests(unittest.TestCase):
     """A3: mode is explicit, and each mode follows its own rule."""
 
     def _app(self, mode):
-        tmp = tempfile.mkdtemp(prefix="tephra-wd-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-wd-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
-        return TephraApp(os.path.join(tmp, "d"), service_mode=mode)
+        return CosmoApp(os.path.join(tmp, "d"), service_mode=mode)
 
     def _go_stale(self, app, seconds=100):
         app.note_heartbeat()
@@ -271,7 +271,7 @@ class EngineEndpointHttpTests(unittest.TestCase):
     """POST /api/engine/* over real HTTP against the stub engine."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-ep-")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-ep-")
         repo = os.path.join(self.tmp, "engines", "3.1.4")
         os.makedirs(repo)
         with open(os.path.join(repo, "engine.py"), "w", encoding="utf-8") as fh:
@@ -279,7 +279,7 @@ class EngineEndpointHttpTests(unittest.TestCase):
         models = os.path.join(self.tmp, "models")
         os.makedirs(os.path.join(models, "pkg"))
         self.port = free_port()
-        self.app = TephraApp(os.path.join(self.tmp, "data"), service_mode="web")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"), service_mode="web")
         self.app.settings.update({
             "engine_dir": os.path.join(self.tmp, "engines"),
             "python": sys.executable,

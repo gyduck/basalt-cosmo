@@ -1,7 +1,14 @@
-# Tephra — 实现进度
+# Basalt Cosmo — 实现进度
 
 > 唯一行为合同:`../CLEANROOM-SPEC.md`。本文件记录里程碑状态与留给规格维护者的疑问。
 > 黑盒参考:运行中的启动器 `http://127.0.0.1:8799`(仅 HTTP API 观察,未读其源码)。
+
+## Rename 注记(2026-12-26)
+
+- 项目由 **Tephra** 改名为 **Basalt Cosmo**:目录 tephra-launcher → basalt-cosmo,包目录 tephra/ → cosmo/;远程仓库 https://github.com/gyduck/basalt-cosmo,首版 tag v0.1.0。
+- 纯机械改名,零行为变化:标识符(CosmoApp、CosmoServer、CosmoHttpService、CosmoRequestHandler、CosmoI18n、COSMO_I18N、COSMO_STATE)、导入、测试、_live_ui.py、脚本路径与自启动项(cosmo.cmd)全仓更新;显示名定稿为 "Basalt Cosmo"。
+- 内置候选源 URL 机械迁移:"https://cosmo-project.github.io/engines/manifest.json"(见设计决策 16)。
+- 全量 161 项测试改名前后各跑一次,均全绿。
 
 ## 里程碑状态
 
@@ -42,16 +49,16 @@
 13. **引擎 spawn 约定(M3 固化)**:命令 = [解释器?, 引擎路径, `--host <host>`, `--port <port>`] + shlex 拆分 extra_args;cwd=版本目录;就绪判据=引擎端口 TCP 可连(轮询 0.25s,默认 60s 超时);早亡/超时→error;start 前置检查:模型存在(auto_model 路径存在,或 models_dirs 下至少一个包目录)、端口空闲;重复 start 返回 409 冲突。API:POST /api/engine/start|stop|restart。
 14. **模型存在性判据**:auto_model 非空时以其路径存在为准;否则以 models_dirs 扫描到至少一个模型包目录为准。
 15. **M4 落地细节**:已安装版本=engine_root 目录扫描(版本名解析)+ data/engines.json 注册表(本地 zip 导入)二者合并;has_venv=版本目录内 venv 解释器存在;environment_ok=engine.py 需可用解释器(配置值或版本内 venv),engine.exe 自足。activate 冲突(引擎运行中)返回 409;目标缺环境时后台启动修复(创建版本内 venv 并把 python 指向它)。import 的 zip 文件名主干必须是版本名。reveal 在 Windows 用 os.startfile。GET/POST /api/fix/run|status 为整机一键修复任务(python 环境/引擎目录/模型目录三步检查+自动修复),状态落盘 data/fix_status.json。
-16. **内置候选源(A2)**:BUILTIN_SOURCES 首项为本项目自有源 `https://tephra-project.github.io/engines/manifest.json`(manifest 形态 {latest,url});其余留空由用户填。engine_repo 为 owner/repo 时按 GitHub releases/latest 解析。已写入 README。
-17. **i18n 落地(§8)**:zh-CN 为源文;词典维护于 `tephra/i18n.py`(测试对象),服务器以 GET /i18n-data.js 动态输出同一份数据给前端,保证测试与运行时一致。DOM 观察器带源文记忆(WeakMap)与值比较循环防护;切换语言即时生效并经 /api/settings 持久化;locale=system 时按浏览器语言映射(zh→zh-CN/zh-TW,ja→ja,其余→en)。技术标识(品牌名/auto/light/dark/locale 标签)白名单不译。
+16. **内置候选源(A2)**:BUILTIN_SOURCES 首项为本项目自有源 `https://cosmo-project.github.io/engines/manifest.json`(manifest 形态 {latest,url});其余留空由用户填。engine_repo 为 owner/repo 时按 GitHub releases/latest 解析。已写入 README。
+17. **i18n 落地(§8)**:zh-CN 为源文;词典维护于 `cosmo/i18n.py`(测试对象),服务器以 GET /i18n-data.js 动态输出同一份数据给前端,保证测试与运行时一致。DOM 观察器带源文记忆(WeakMap)与值比较循环防护;切换语言即时生效并经 /api/settings 持久化;locale=system 时按浏览器语言映射(zh→zh-CN/zh-TW,ja→ja,其余→en)。技术标识(品牌名/auto/light/dark/locale 标签)白名单不译。
 18. **M5 范围**:七页为骨架级渲染(概览/引擎/模型/设置已接真实 API;运行/对话/监测的推理与硬件数据在 M6 接)。
 19. **M6 落地细节**:模型包=models_dirs 下的一级子目录;pick 同时写 auto_model 与 last_model;import=把目标目录的父目录追加进 models_dirs(权重不搬动)。chat 经 http://host:port/v1/chat/completions 转发,附 Bearer api_key,返回 reply+latency_seconds,引擎未 loaded 时 409。hw:nvidia-smi CSV 解析(容忍短行/多列),RAM 走 Windows API,磁盘走 shutil,峰值仅存内存;units=f 转华氏;不可用项带 reason。引擎 stdout/stderr 落 data/logs/engine.log,GET /api/logs?after=N 返回增量。
-20. **M7 落地细节**:单实例锁=data/launcher.lock(pid 戳;__main__ 启动即 acquire,退出 release);pid 存活探测在 Windows 用 OpenProcess+GetExitCodeProcess(**不用 os.kill**:本机实测 os.kill(自身pid,0) 之后 threading.Thread.start() 会挂死,属环境级陷阱,已写死在 pid_alive 注释)。开机自启=Startup 文件夹内 tephra.cmd(@echo off+命令行),folder_fn 可注入。能耗积分=GPU 功率对采样间隔积分(energy_mwh,首采样仅基线)。外部工具=data/external_tools.json(id/path/preset/harness,资格=path 存在;/api/tools、/api/tools/configure)。验收套件 tests/test_acceptance.py 按 §9 八条分组镜像。
+20. **M7 落地细节**:单实例锁=data/launcher.lock(pid 戳;__main__ 启动即 acquire,退出 release);pid 存活探测在 Windows 用 OpenProcess+GetExitCodeProcess(**不用 os.kill**:本机实测 os.kill(自身pid,0) 之后 threading.Thread.start() 会挂死,属环境级陷阱,已写死在 pid_alive 注释)。开机自启=Startup 文件夹内 cosmo.cmd(@echo off+命令行),folder_fn 可注入。能耗积分=GPU 功率对采样间隔积分(energy_mwh,首采样仅基线)。外部工具=data/external_tools.json(id/path/preset/harness,资格=path 存在;/api/tools、/api/tools/configure)。验收套件 tests/test_acceptance.py 按 §9 八条分组镜像。
 21. **release 的 Windows 细节**:锁文件须先关读句柄再 os.remove(同进程持有句柄时删除报 WinError 32)。
-22. **F1(/api/web,§13 A7)落地细节**:GET /api/web 返回 {lan, token(掩码,规则同设计决策 5), port, urls};POST /api/web {enabled, token?} 校验后经 settings store 写 web_lan/web_token,由订阅监听器触发套接字重绑——web_lan 决定绑定地址(0.0.0.0 ↔ 启动地址),ui_port 决定端口,两个键各管一维;经 /api/settings 写同键同样触发重绑。替换套接字先创建后退役旧套接字,绑定失败保留现服务并把错误记在 app.rebind_error(仅随 POST /api/web 响应外显)。web_lan=True 在下次启动时即生效。__main__ 改为停靠在 app.wait_until_stopped() 上而非单个 server 对象,重绑换 socket 不终止进程;TephraServer.stop() 对从未开始服务的实例跳过 shutdown 握手。urls 的局域网地址枚举为尽力而为(gethostbyname_ex 回落 UDP 路由探测),测试只断言回环项。
+22. **F1(/api/web,§13 A7)落地细节**:GET /api/web 返回 {lan, token(掩码,规则同设计决策 5), port, urls};POST /api/web {enabled, token?} 校验后经 settings store 写 web_lan/web_token,由订阅监听器触发套接字重绑——web_lan 决定绑定地址(0.0.0.0 ↔ 启动地址),ui_port 决定端口,两个键各管一维;经 /api/settings 写同键同样触发重绑。替换套接字先创建后退役旧套接字,绑定失败保留现服务并把错误记在 app.rebind_error(仅随 POST /api/web 响应外显)。web_lan=True 在下次启动时即生效。__main__ 改为停靠在 app.wait_until_stopped() 上而非单个 server 对象,重绑换 socket 不终止进程;CosmoServer.stop() 对从未开始服务的实例跳过 shutdown 握手。urls 的局域网地址枚举为尽力而为(gethostbyname_ex 回落 UDP 路由探测),测试只断言回环项。
 23. **F2(运行页/对话页)落地细节**:运行页表单字段与 settings 键一一对应并在 change 事件即持久化(max_context/vram_reserve_mib/kv_resident/max_running → POST /api/settings;模型下拉经 /api/models/pick);温度无 schema 键(观察到的键集无此键),作为每请求参数在运行页与对话页间共享。启动/重启/停止按钮回显后端消息并刷新相位;引擎状态行(版本/相位/PID)与实时统计(总延迟/首 token 延迟/解码速度/词元)由 /api/state 轮询与最近一次对话统计渲染,/api/chat 的 stats 增转引擎自报 timings(ttft_ms/decode_tps/prompt_tps)与 usage.total_tokens(容忍缺省与畸形)。对话页整段历史随每轮重发;§4 契约为阻塞式 POST,"流式"在 UI 层实现为对已收到文本的分块渐进渲染;每条回复附延迟元信息,会话汇总条统计轮数/平均延迟/累计词元,另有清空按钮与 Enter 发送。i18n 观察器扩展:rememberSource(动态标签换源后重学源文,相位词等动态值语言往返不残留)与 data-no-translate(对话正文为数据非文案,观察者不译不学源);全部动态 UI 文案以源文写入 DOM 交由观察器就地翻译。UI 新增 /api/heartbeat 心跳(15s 一次,window_open=标签页可见性),补齐看门狗依赖的 UI 存活信号(此前 UI 从未发心跳)。
 24. **F3(电池读取,§13 A6)落地细节**:/api/hw 快照新增 battery 维度,默认读取器调 kernel32.GetSystemPowerStatus(**不在 powrprof**,本机实测);BatteryFlag 含 0x80(无系统电池)时 available=False 且 reason="no battery",不报错;有电池则报 ac_line_status/charging/percent(255=未知→null)。读取器可注入(battery_reader),能量积分维持 GPU 基线不变(A6)。监测页经既有 unavailable 原因行显示 "battery: no battery";有电池时另渲染百分比/充电/电源状态行。
-25. **F4(i18n 补强)落地细节**:i18n.js 重构为可注入工厂 createTephraI18n(env)(window/document/MutationObserver/NodeFilter 由 env 提供),浏览器路径行为不变(页面仍自动实例化),Node 侧经 module.exports 取工厂。新增 tests/js/observer_harness.js:手写 DOM 桩下跑真实工厂,验证 translate 纯规则(源文恒等/未知词典保持原文/缺条目保持原文)、逐键与 Python translate() 一致、逐键往返稳定、观察器循环守卫(已匹配不动/陈旧值修复)、childList 新文本继续翻译、rememberSource 重学、data-no-translate 旁路。顺带修复既有缺口:translateSubtree 此前只译子树根的 placeholder,现遍历后代元素译全部 placeholder(实测登录框/导入框随语言切换并还原)。Python 侧 tests/test_i18n_observer.py 以 /i18n-data.js 实际输出为夹具驱动 harness,并校验载荷形状与词典一致;node 缺失时自动 skip。测试总数 161(158+3)。
+25. **F4(i18n 补强)落地细节**:i18n.js 重构为可注入工厂 createCosmoI18n(env)(window/document/MutationObserver/NodeFilter 由 env 提供),浏览器路径行为不变(页面仍自动实例化),Node 侧经 module.exports 取工厂。新增 tests/js/observer_harness.js:手写 DOM 桩下跑真实工厂,验证 translate 纯规则(源文恒等/未知词典保持原文/缺条目保持原文)、逐键与 Python translate() 一致、逐键往返稳定、观察器循环守卫(已匹配不动/陈旧值修复)、childList 新文本继续翻译、rememberSource 重学、data-no-translate 旁路。顺带修复既有缺口:translateSubtree 此前只译子树根的 placeholder,现遍历后代元素译全部 placeholder(实测登录框/导入框随语言切换并还原)。Python 侧 tests/test_i18n_observer.py 以 /i18n-data.js 实际输出为夹具驱动 harness,并校验载荷形状与词典一致;node 缺失时自动 skip。测试总数 161(158+3)。
 
 ## 规格疑问清单(留给规格维护者)
 

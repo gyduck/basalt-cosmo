@@ -65,8 +65,8 @@ def _json_bytes(obj) -> bytes:
     return json.dumps(obj, ensure_ascii=False).encode("utf-8")
 
 
-class TephraRequestHandler(BaseHTTPRequestHandler):
-    server_version = "Tephra/0.1"
+class CosmoRequestHandler(BaseHTTPRequestHandler):
+    server_version = "Basalt Cosmo/0.1"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
@@ -112,7 +112,7 @@ class TephraRequestHandler(BaseHTTPRequestHandler):
     def do_DELETE(self): self._handle("DELETE")
 
 
-class TephraHttpService:
+class CosmoHttpService:
     """Bundles a route table with a static-directory fallback.
 
     Routes map (method, path) to handler(request) -> (status, payload).
@@ -185,15 +185,15 @@ class TephraHttpService:
         return 200, RawBytes(data, content_type)
 
 
-class TephraServer:
+class CosmoServer:
     """Owns the listening socket and the request service."""
 
-    def __init__(self, service: TephraHttpService, host: str = "127.0.0.1",
+    def __init__(self, service: CosmoHttpService, host: str = "127.0.0.1",
                  port: int = 0):
         self.service = service
         inner = self
 
-        class _Handler(TephraRequestHandler):
+        class _Handler(CosmoRequestHandler):
             @property
             def app(self):
                 return inner.service

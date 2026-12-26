@@ -14,9 +14,9 @@ import unittest
 import urllib.error
 import urllib.request
 
-from tephra.app import TephraApp
-from tephra.settings_store import SettingsStore, mask_secret
-from tephra.web_access import console_urls, local_ipv4_addresses
+from cosmo.app import CosmoApp
+from cosmo.settings_store import SettingsStore, mask_secret
+from cosmo.web_access import console_urls, local_ipv4_addresses
 
 
 def _free_port() -> int:
@@ -36,7 +36,7 @@ class MaskingRuleTests(unittest.TestCase):
         self.assertEqual(mask_secret(None), None)
 
     def test_public_view_uses_the_same_rule(self):
-        tmp = tempfile.mkdtemp(prefix="tephra-mask-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-mask-")
         try:
             store = SettingsStore(os.path.join(tmp, "s.json"))
             store.set("web_token", "abc123")
@@ -68,8 +68,8 @@ class WebEndpointTests(unittest.TestCase):
     """One launcher instance per test, on an ephemeral port."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-web-")
-        self.app = TephraApp(os.path.join(self.tmp, "data"),
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-web-")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"),
                              service_mode="web")
         self.server = self.app.start(port=0)
         self.server.start_background()
@@ -188,14 +188,14 @@ class WebEndpointTests(unittest.TestCase):
 
     # -- boot-time behaviour ----------------------------------------------------
     def test_saved_lan_flip_applies_at_boot(self):
-        tmp = tempfile.mkdtemp(prefix="tephra-webboot-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-webboot-")
         try:
             data_dir = os.path.join(tmp, "data")
             os.makedirs(data_dir)
             with open(os.path.join(data_dir, "settings.json"), "w",
                       encoding="utf-8") as fh:
                 json.dump({"web_lan": True}, fh)
-            app = TephraApp(data_dir, service_mode="web")
+            app = CosmoApp(data_dir, service_mode="web")
             server = app.start(port=0)
             server.start_background()
             try:

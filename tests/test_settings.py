@@ -5,14 +5,14 @@ import os
 import tempfile
 import unittest
 
-from tephra.settings_schema import (
+from cosmo.settings_schema import (
     FIELD_BY_NAME,
     FIELDS,
     SettingsValueError,
     default_map,
     validate,
 )
-from tephra.settings_store import SettingsStore
+from cosmo.settings_store import SettingsStore
 
 
 class SchemaShapeTests(unittest.TestCase):

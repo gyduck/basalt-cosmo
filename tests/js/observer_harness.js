@@ -130,8 +130,8 @@ FakeMutationObserver.prototype.observe = function (target, options) {
   this.options = options;
 };
 
-const fakeWindow = { TEPHRA_I18N: dict };
-const api = i18nModule.createTephraI18n({
+const fakeWindow = { COSMO_I18N: dict };
+const api = i18nModule.createCosmoI18n({
   window: fakeWindow,
   document: fakeDocument,
   MutationObserver: FakeMutationObserver,

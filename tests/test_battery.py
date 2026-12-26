@@ -12,16 +12,16 @@ import shutil
 import tempfile
 import unittest
 
-from tephra.app import TephraApp
-from tephra.hw import HardwareSampler
+from cosmo.app import CosmoApp
+from cosmo.hw import HardwareSampler
 
 SMI_FIXTURE = "NVIDIA GeForce RTX 4090, 45, 120.5, 8192, 24576, 4\n"
 
 
 class BatterySamplingTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-f3-")
-        self.app = TephraApp(os.path.join(self.tmp, "data"),
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-f3-")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"),
                              service_mode="web")
 
     def tearDown(self):

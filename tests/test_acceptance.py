@@ -14,19 +14,19 @@ import tempfile
 import time
 import unittest
 
-from tephra.app import TephraApp
-from tephra.chat import ChatService
-from tephra.engine_control import EngineController, port_is_busy
-from tephra.engine_manage import EngineManager
-from tephra.hw import HardwareSampler
-from tephra.i18n import TRANSLATIONS
-from tephra.instance import (AutostartRegistrar, InstanceLock,
+from cosmo.app import CosmoApp
+from cosmo.chat import ChatService
+from cosmo.engine_control import EngineController, port_is_busy
+from cosmo.engine_manage import EngineManager
+from cosmo.hw import HardwareSampler
+from cosmo.i18n import TRANSLATIONS
+from cosmo.instance import (AutostartRegistrar, InstanceLock,
                              InstanceLockedError, is_elevated, pid_alive)
-from tephra.settings_store import SettingsStore
-from tephra.tools import ExternalToolsStore
+from cosmo.settings_store import SettingsStore
+from cosmo.tools import ExternalToolsStore
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WEB_DIR = os.path.join(REPO_ROOT, "tephra", "web")
+WEB_DIR = os.path.join(REPO_ROOT, "cosmo", "web")
 
 SMI_ROWS = (
     "Test GPU Alpha, 52, 210.0, 10240, 20480, 4",
@@ -59,9 +59,9 @@ class EngineMonitorParseAcceptance(unittest.TestCase):
         self.assertEqual(ChatService._extract_reply(raw), "older engines")
 
     def test_unreachable_engine_ok_false(self):
-        tmp = tempfile.mkdtemp(prefix="tephra-acc-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-acc-")
         try:
-            app = TephraApp(os.path.join(tmp, "d"), service_mode="web")
+            app = CosmoApp(os.path.join(tmp, "d"), service_mode="web")
             app.engine.phase = "loaded"
 
             def dead(url, payload, headers):
@@ -79,8 +79,8 @@ class SensorParseAcceptance(unittest.TestCase):
     """§9 second bullet: sensor and PCIe parsing with graceful degradation."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-acc-")
-        self.app = TephraApp(os.path.join(self.tmp, "d"), service_mode="web")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-acc-")
+        self.app = CosmoApp(os.path.join(self.tmp, "d"), service_mode="web")
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -119,8 +119,8 @@ class PowerEnergyAcceptance(unittest.TestCase):
     """§9 third bullet: power integration and peak statistics."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-acc-")
-        self.app = TephraApp(os.path.join(self.tmp, "d"), service_mode="web")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-acc-")
+        self.app = CosmoApp(os.path.join(self.tmp, "d"), service_mode="web")
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -152,7 +152,7 @@ class SingleInstanceAcceptance(unittest.TestCase):
     """§9 fourth bullet: no double-open; window heartbeat closes the door."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-acc-")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-acc-")
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -190,8 +190,8 @@ class SingleInstanceAcceptance(unittest.TestCase):
             lock.release()
 
     def test_window_heartbeat_closes_launcher(self):
-        from tephra.watchdog import Watchdog
-        app = TephraApp(os.path.join(self.tmp, "app"), service_mode="window")
+        from cosmo.watchdog import Watchdog
+        app = CosmoApp(os.path.join(self.tmp, "app"), service_mode="window")
         try:
             retired = []
             alive = {"value": False}
@@ -214,15 +214,15 @@ class AutostartAcceptance(unittest.TestCase):
         self.assertIsInstance(is_elevated(), bool)
 
     def test_register_and_unregister(self):
-        tmp = tempfile.mkdtemp(prefix="tephra-acc-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-acc-")
         try:
             reg = AutostartRegistrar(folder_fn=lambda: tmp)
             self.assertFalse(reg.is_registered())
-            result = reg.register("python -m tephra")
+            result = reg.register("python -m cosmo")
             self.assertTrue(result["ok"])
             self.assertTrue(reg.is_registered())
             with open(reg.entry_path(), encoding="utf-8") as fh:
-                self.assertIn("python -m tephra", fh.read())
+                self.assertIn("python -m cosmo", fh.read())
             reg.unregister()
             self.assertFalse(reg.is_registered())
             self.assertTrue(reg.unregister()["ok"])  # idempotent
@@ -231,7 +231,7 @@ class AutostartAcceptance(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_window_geometry_memory(self):
-        tmp = tempfile.mkdtemp(prefix="tephra-acc-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-acc-")
         try:
             path = os.path.join(tmp, "settings.json")
             store = SettingsStore(path)
@@ -239,7 +239,7 @@ class AutostartAcceptance(unittest.TestCase):
                                           "width": 1024, "height": 768})
             reloaded = SettingsStore(path)
             self.assertEqual(reloaded.get("window_geometry")["width"], 1024)
-            from tephra.settings_schema import SettingsValueError
+            from cosmo.settings_schema import SettingsValueError
             with self.assertRaises(SettingsValueError):
                 store.set("window_geometry", {"x": -5})
         finally:
@@ -250,7 +250,7 @@ class ExternalToolAcceptance(unittest.TestCase):
     """§9 sixth bullet: preset/harness eligibility and persistence."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-acc-")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-acc-")
         self.tool_dir = os.path.join(self.tmp, "harness-tool")
         os.makedirs(self.tool_dir)
         self.store = ExternalToolsStore(self.tmp)
@@ -284,8 +284,8 @@ class SelfCheckAcceptance(unittest.TestCase):
     """§9 seventh bullet: settings IO, language persistence, source switch."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="tephra-acc-")
-        self.app = TephraApp(os.path.join(self.tmp, "data"), service_mode="web")
+        self.tmp = tempfile.mkdtemp(prefix="cosmo-acc-")
+        self.app = CosmoApp(os.path.join(self.tmp, "data"), service_mode="web")
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -303,7 +303,7 @@ class SelfCheckAcceptance(unittest.TestCase):
 
     def test_update_source_switch(self):
         mgr = self.app.engines
-        self.assertEqual(mgr.active_source()["id"], "tephra")
+        self.assertEqual(mgr.active_source()["id"], "cosmo")
         self.app.settings.set("engine_repo", "someone/thing")
         self.assertEqual(mgr.active_source()["id"], "configured")
         seen = {}
@@ -324,16 +324,16 @@ class PackageVerificationAcceptance(unittest.TestCase):
 
     def test_module_entry_point_help(self):
         completed = subprocess.run(
-            [sys.executable, "-m", "tephra", "--help"],
+            [sys.executable, "-m", "cosmo", "--help"],
             cwd=REPO_ROOT, capture_output=True, text=True, timeout=30)
         self.assertEqual(completed.returncode, 0)
         self.assertIn("--data-dir", completed.stdout)
 
     def test_api_available_and_dictionary_complete(self):
-        tmp = tempfile.mkdtemp(prefix="tephra-acc-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-acc-")
         try:
             import urllib.request
-            app = TephraApp(os.path.join(tmp, "d"), ui_dir=WEB_DIR,
+            app = CosmoApp(os.path.join(tmp, "d"), ui_dir=WEB_DIR,
                             service_mode="web")
             server = app.start(port=0)
             server.start_background()
@@ -346,12 +346,13 @@ class PackageVerificationAcceptance(unittest.TestCase):
                 with urllib.request.urlopen(base + "/i18n-data.js",
                                             timeout=10) as resp:
                     payload = resp.read().decode("utf-8")
-                self.assertIn("window.TEPHRA_I18N", payload)
+                self.assertIn("window.COSMO_I18N", payload)
             finally:
                 app.stop()
             strings = visible_html_strings()
-            whitelist = {"Tephra", "auto", "light", "dark", "zh-CN",
-                         "zh-TW", "en", "ja", "\u2014", "\u00b0C", "\u00b0F"}
+            whitelist = {"Basalt Cosmo", "auto", "light", "dark", "zh-CN",
+                         "zh-TW", "en", "ja", "\u2014", "\u00b0C", "\u00b0F",
+                         "Basalt Cosmo \u2014 MIT License \u2014 行为参考 Hjialiang/basalt-launcher(Apache-2.0),实现独立编写"}
             for locale, table in TRANSLATIONS.items():
                 missing = {s for s in strings - whitelist if s not in table}
                 self.assertFalse(missing, "%s: %s" % (locale, missing))
@@ -359,7 +360,7 @@ class PackageVerificationAcceptance(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_no_residual_engine_process(self):
-        tmp = tempfile.mkdtemp(prefix="tephra-acc-")
+        tmp = tempfile.mkdtemp(prefix="cosmo-acc-")
         try:
             repo = os.path.join(tmp, "engines", "4.2.0")
             os.makedirs(repo)
@@ -382,7 +383,7 @@ class PackageVerificationAcceptance(unittest.TestCase):
             holder.bind(("127.0.0.1", 0))
             port = holder.getsockname()[1]
             holder.close()
-            app = TephraApp(os.path.join(tmp, "d"), service_mode="web")
+            app = CosmoApp(os.path.join(tmp, "d"), service_mode="web")
             app.settings.update({
                 "engine_dir": os.path.join(tmp, "engines"),
                 "python": sys.executable, "port": port,
