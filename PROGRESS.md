@@ -33,6 +33,7 @@
 | F4 | i18n 补强:观察器纯逻辑测试 + /i18n-data.js 一致性 | ✅ 完成 | tests/test_i18n_observer.py 3 项通过 + Node 观察器 harness(全量 161 项) |
 | F5 | 同步 fork 线最新 UI 功能:按钮颜色自定义(accent_color)+ 监测卡片自定义九张卡(monitor_order/monitor_hidden)+ 方形圆角监测卡 | ✅ 完成 | tests/test_ui_customize.py 17 项通过 + Node 卡片自定义 harness(全量 178 项) |
 | F6 | 监测图表集成 + 指标归属审计:九卡内容自适应高度(规格 §3 Plan B)、sparkline 接线、图表调色板、i18n 占位(654cd2b);Node harness + tests/test_monitor_charts.py(38de352);/api/hw 与引擎自报指标逐字段归属审计 AUDIT-metric-cards.md(本 checkpoint) | ✅ 完成 | tests/test_monitor_charts.py 6 项通过 + Node 图表 harness(全量 184 项) |
+| F7 | 规格 §3「缺口补齐」条目(审计 AUDIT-metric-cards.md 无展示项逐项落地,b84c0bb/4f452a3/b6cedfa/a6dcbb1/306f236/3248bdc/本 checkpoint):电池卡第十卡(硬件条件隐藏)+ 峰值进 foot + prompt_tps 进运行页 + 概览硬件卡改活(死键复活)+ GPU 显存卡 foot 与温度卡来源标注 + console-render Node harness | ✅ 完成 | tests/test_f7.py 13 项通过 + Node console-render harness + 卡片自定义 harness 增检(全量 197 项) |
 
 ## 已完成设计决策(规格未明确处,自行定义并记录)
 
@@ -70,6 +71,16 @@
 (a) 自适应高度:九卡弃用 aspect-ratio 1/1,改内容自适应高度(规格 §3 Plan B;四列等宽网格、圆角与 monitor_order/monitor_hidden 持久化保留)——化解设计决策 26(c) 记录的一处已知差异(fork 于 38ab33b 后把方形卡改为行内自适应高度)。
 (b) 九卡 sparkline:monitor-charts.js 以可注入工厂 createMonitorCharts 提供(canvasFor/translate/colorFor/unitFor 注入点),每卡 canvas 绘制滚动采样历史;首采样前或降级时绘制占位「等待采样…」(四语词典收录);配色读取主题变量 --chart-1..3(亮/暗各三色)并回落模块调色板;单位切换(°C/°F)重置历史,避免混标度线。app.js feedMonitorCharts 以与卡片主值一致的口径逐卡喂样。
 (c) 指标归属审计:AUDIT-metric-cards.md —— /api/hw 全部字段与引擎自报指标(/api/chat stats 中转;/api/engine-stats 不存在)逐字段标注 有卡/foot-meta 标签/其他页面/无展示(附降级 reason),无展示项给出建议归属。要点:电池展示在 F5 九卡重构中被移除(唯一行为级回归,建议并入功耗卡 foot 或第十卡);prompt_tps 已中转未渲染;peaks 三键(gpu_power_w/memory_used_mib/disk_used_pct)已记忆未消费;/api/state 的 machine/console 块已取未渲染。只汇报不实现新卡。
+28. **F7(规格 §3「缺口补齐」)落地细节**:审计无展示项按用户指令逐项落地,每项独立提交(消息带 F7 条目号)。
+ (a) 电池卡(第十卡):渲染层强制控显隐——GetSystemPowerStatus 报无电池(battery.available=False,含 0x80 无系统电池)或 API 失败时该卡隐藏,不进 monitor_hidden 用户控制;桌面无电池为缺省态(页面自带 display:none,首帧即隐藏;本机台式实测缺省隐藏)。有电池显示 剩余%/充电状态/市电状态 + sparkline(充电中/未充电、接通/断开 为可译标签段,数值为数据段)。自定义面板中该卡行存在但带「硬件条件」徽标,隐藏/显示按钮禁用(上移/下移保留)。
+ (b) 硬件门槛机制:card-customize.js createCardBoard 新增 conditionFor(id) 注入点——applyLayout 对条件不满足的卡强制 display:none(无视 hidden 列表),renderPanel 给该行加 is-gated 类与「硬件条件」徽标并禁用显隐按钮;app.js 以 batteryCondition 读取最新快照的电池可用性(模块级 batteryConditionMet,初值 false)。
+ (c) 峰值进 foot:内存/磁盘/功耗卡 foot 分别消费 peaks.memory_used_mib / peaks.disk_used_pct / peaks.gpu_power_w,沿用温度卡「峰值」标签;峰值为 null 时该标签整体不出现(null 守卫,不伪造)。
+ (d) prompt_tps 进运行页:实时统计新增「预填充速度」行,与解码速度对称(同面板同单位 tok/s);引擎未自报 prompt_tps 时该行显示占位「—」而非留空(任务「缺省显示占位」口径);对话页回复 meta 维持原样(任务范围仅运行页)。
+ (e) 概览硬件卡改活:renderOverview 以 /api/state 的 machine.{os,os_release,arch,python,cpus} 填充 系统/架构/Python/CPU 核心 四行(缺字段降级为「—」);静态占位「GPU / CPU / 内存 / 显存」被替换,审计死键「GPU / CPU / 内存 / 磁盘」(三语译文本在词典)作为覆盖标注复活进页面;「GPU / CPU / 内存 / 显存」词典键保留为语料(未删除)。
+ (f) GPU 显存卡补 foot:新增 mon-vram-foot——多卡 used/total 求和(逐卡 memory_used_mib/memory_total_mib 非空者求和);降级 reason 与邻卡一致:无 GPU 时共享 reasonFor(snap,"gpu"),有 GPU 但无显存上报时「gpu reports no memory」(与温度卡「gpu reports no temperature」同族)。
+ (g) **gpus[0] 约定(设计记录)**:温度卡与功耗卡以 gpus[0] 为代表源——温度主值恒取 gpus[0].temperature_c,功耗为全卡 power_draw_w 求和但温度卡来源标注指向 GPU 0;温度卡 foot 以「来源 GPU 0」显式标注该序号(gpuTempIndex 变量承载,当前约定恒为 0)。此约定为九卡既有设计决策(审计 §4.3:多 GPU 环境以首卡为温度代表,负载/显存/PCIe 为逐卡行),F7 保持并显式化;多卡全量表达(逐卡温度卡等)需规格层面决定,不在 F7 范围。
+ (h) 测试基建:app.js 暴露 window.CosmoConsoleInternals 测试钩子(渲染函数 + setLastChatStats + cardConditionFor);tests/js/console_render_harness.js 以 index.html 真实 id 生成 DOM 桩驱动真实渲染函数(readyState="loading" 使 boot 延迟,Node 侧无需服务器);card-customize harness 增硬件门槛检查(经既有 test_ui_customize 用例执行)。测试总数 197(184+13:电池 3、峰值 2、预填充 2、概览 3、显存 foot 2、console harness 1)。
+ (i) 浏览器端实测(台式无 GPU 无电池机,_live_ui.py 假引擎):电池卡缺省隐藏、面板「硬件条件」行、内存/磁盘 foot 峰值标签、显存/温度/功耗卡降级 reason、概览硬件卡活数据(Windows 11/AMD64/Python/16 核)、运行页「预填充速度: 17.3 tok/s」均符合预期。
 
 ## 规格疑问清单(留给规格维护者)
 
@@ -92,4 +103,5 @@
 - 收尾四项(F1–F4)全部完成:161 项测试通过,浏览器端实测覆盖运行页/对话页/监测页/语言往返/占位符翻译。
 - F5(fork 线 UI 功能同步)完成:178 项测试通过;浏览器端实测覆盖九卡渲染与降级 reason、面板隐藏/移序/刷新恢复、accent 预设/复位/亮暗主题适配、四语往返(含面板与脚注标签)。设计决策 26 记录实现细节与对 fork 最新形态的一处已知差异(方形卡 vs 自适应高度)。
 - F6(监测图表集成 + 指标归属审计)完成:184 项测试通过(178+6);设计决策 27 记录自适应高度(Plan B)与 sparkline 实现细节,以及 AUDIT-metric-cards.md 审计要点(电池展示回归、prompt_tps 未渲染、三个峰值未消费等);审计建议归属见该文件第 3 节,留待规格维护者或后续任务决定。
+- F7(规格 §3「缺口补齐」)完成:197 项测试通过(184+13);审计无展示项中用户拍板的五项(电池第十卡、三个峰值、prompt_tps、概览硬件卡、显存 foot/温度来源标注)全部落地,死键复活;设计决策 28 记录各项实现细节与 gpus[0] 约定;AUDIT-metric-cards.md 第 3 节建议中余下的 cpu.load(建议维持不配)与 gpus[].source/net.source(无需变更)仍维持现状。浏览器端实测(台式无电池机)覆盖电池缺省隐藏、面板硬件条件行、峰值标签、降级 reason、概览活数据与预填充速度。
 - 每里程碑结束:跑全量测试 → git commit(本地)→ 更新本文件。
