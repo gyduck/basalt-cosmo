@@ -124,47 +124,56 @@
         <div class="mon-value"><b id="mon-cpu-value">—</b><i>%</i></div>
         <div class="mon-bar"><i id="mon-cpu-bar"></i></div>
         <div class="mon-foot" id="mon-cpu-foot"></div>
+        <canvas class="mon-chart" id="mon-cpu-chart" height="56"></canvas>
       </div>
       <div class="card mon-card" data-mc-card="temp">
         <div class="mon-head"><span>温度</span><span class="mon-meta" id="mon-temp-meta"></span></div>
         <div class="mon-value"><b id="mon-temp-value">—</b><i id="mon-temp-unit">°C</i></div>
         <div class="mon-foot" id="mon-temp-foot"></div>
+        <canvas class="mon-chart" id="mon-temp-chart" height="56"></canvas>
       </div>
       <div class="card mon-card" data-mc-card="mem">
         <div class="mon-head"><span>内存</span><span class="mon-meta" id="mon-mem-meta"></span></div>
         <div class="mon-value"><b id="mon-mem-value">—</b><i>%</i></div>
         <div class="mon-bar"><i id="mon-mem-bar"></i></div>
         <div class="mon-foot" id="mon-mem-foot"></div>
+        <canvas class="mon-chart" id="mon-mem-chart" height="56"></canvas>
       </div>
       <div class="card mon-card" data-mc-card="disk">
         <div class="mon-head"><span>磁盘</span><span class="mon-meta" id="mon-disk-meta"></span></div>
         <div class="mon-value"><b id="mon-disk-value">—</b><i>%</i></div>
         <div class="mon-bar"><i id="mon-disk-bar"></i></div>
         <div class="mon-foot" id="mon-disk-foot"></div>
+        <canvas class="mon-chart" id="mon-disk-chart" height="56"></canvas>
       </div>
       <div class="card mon-card" data-mc-card="gpuload">
         <div class="mon-head"><span>GPU 负载</span><span class="mon-meta" id="mon-gpuload-meta"></span></div>
         <div class="mon-list" id="mon-gpuload-list"></div>
         <div class="mon-foot" id="mon-gpuload-foot"></div>
+        <canvas class="mon-chart" id="mon-gpuload-chart" height="56"></canvas>
       </div>
       <div class="card mon-card" data-mc-card="vram">
         <div class="mon-head"><span>GPU 显存</span><span class="mon-meta" id="mon-vram-meta"></span></div>
         <div class="mon-list" id="mon-vram-list"></div>
+        <canvas class="mon-chart" id="mon-vram-chart" height="56"></canvas>
       </div>
       <div class="card mon-card" data-mc-card="pcie">
         <div class="mon-head"><span>PCIe 链路</span><span class="mon-meta" id="mon-pcie-meta"></span></div>
         <div class="mon-list" id="mon-pcie-list"></div>
         <div class="mon-foot" id="mon-pcie-foot"></div>
+        <canvas class="mon-chart" id="mon-pcie-chart" height="56"></canvas>
       </div>
       <div class="card mon-card" data-mc-card="net">
         <div class="mon-head"><span>网络</span><span class="mon-meta" id="mon-net-meta"></span></div>
         <div class="mon-value"><b id="mon-net-value">—</b><i>MB/s</i></div>
         <div class="mon-foot" id="mon-net-foot"></div>
+        <canvas class="mon-chart" id="mon-net-chart" height="56"></canvas>
       </div>
       <div class="card mon-card" data-mc-card="power">
         <div class="mon-head"><span>功耗</span><span class="mon-meta" id="mon-power-meta"></span></div>
         <div class="mon-value"><b id="mon-power-value">—</b><i>W</i></div>
         <div class="mon-foot" id="mon-power-foot"></div>
+        <canvas class="mon-chart" id="mon-power-chart" height="56"></canvas>
       </div>
     </div>
   </section>
@@ -210,7 +219,7 @@
 <script src="i18n-data.js"></script>
 <script src="i18n.js"></script>
 <script src="card-customize.js"></script>
+<script src="monitor-charts.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
-

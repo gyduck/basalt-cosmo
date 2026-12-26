@@ -7,12 +7,14 @@
   --accent: #d9822b; --line: #2c3038;
   --btn-bg: #3b82f6; --btn-bg-hover: #2563eb; --btn-fg: #ffffff;
   --btn-line: #3b82f6;
+  --chart-1: #e0913f; --chart-2: #60a5fa; --chart-3: #34d399;
 }
 :root[data-theme="light"] {
   --bg: #f5f4f0; --panel: #ffffff; --ink: #23252a; --dim: #6b675e;
   --accent: #b45f13; --line: #ddd9d0;
   --btn-bg: #2563eb; --btn-bg-hover: #1d4ed8; --btn-fg: #ffffff;
   --btn-line: #2563eb;
+  --chart-1: #b45f13; --chart-2: #2563eb; --chart-3: #059669;
 }
 * { box-sizing: border-box; }
 body {
@@ -90,9 +92,10 @@ label span { color: var(--dim); min-width: 90px; }
 .chat-status { color: var(--dim); font-size: 12px; font-style: italic; }
 .chat-error { color: #e05c5c; font-size: 12px; }
 
-/* Monitor page: nine equal-width square cards. The board panel re-orders and
-   hides them through inline order/display values set by the controller;
-   aspect-ratio keeps every card square and the grid keeps them equal width. */
+/* Monitor page: nine equal-width cards with inline adaptive height -- the
+   height follows each card's content while the equal-width grid and the
+   radius stay. The board panel re-orders and hides them through inline
+   order/display values set by the controller. */
 .monitor-grid {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px; margin-bottom: 12px;
@@ -104,7 +107,7 @@ label span { color: var(--dim); min-width: 90px; }
   .monitor-grid { grid-template-columns: 1fr; }
 }
 .mon-card {
-  aspect-ratio: 1 / 1; border-radius: 14px; overflow: auto;
+  border-radius: 14px; overflow: auto;
   display: flex; flex-direction: column; gap: 6px;
   margin-bottom: 0; padding: 12px 14px; min-width: 0;
 }
@@ -126,9 +129,16 @@ label span { color: var(--dim); min-width: 90px; }
   background: var(--btn-bg); transition: width .3s;
 }
 .mon-foot {
-  margin-top: auto; color: var(--dim); font-size: 11px;
+  color: var(--dim); font-size: 11px;
   line-height: 1.6; word-break: break-word;
 }
+/* Sparkline: every card ends in a fixed-height canvas rendering its sampling
+   history. The auto margin sinks the chart to the card bottom when the row
+   stretches the card beyond its content height. */
+.mon-chart {
+  display: block; width: 100%; height: 56px; margin-top: auto;
+}
+
 .mon-list { display: flex; flex-direction: column; gap: 6px; overflow: auto; }
 .mon-gpu-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
 .mon-gpu-name {

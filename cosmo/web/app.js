@@ -11,6 +11,7 @@
   var currentSettings = {};
   var cardBoard = null;
   var accentControl = null;
+  var monitorCharts = null;
 
   function $(id) { return document.getElementById(id); }
 
@@ -173,8 +174,9 @@
   }
 
   // ------------------------------------------------------------- monitor
-  // Nine square cards fed by /api/hw. Metrics the sampler cannot read show
-  // the reason instead of blank (the degradation mode of the fork line);
+  // Nine equal-width cards with content-adaptive height, fed by /api/hw.
+  // Metrics the sampler cannot read show the reason instead of blank
+  // (the degradation mode of the fork line);
   // labels are written as source-language copy so the observer keeps
   // translating them, and raw values carry data-no-translate.
   var MONITOR_CARDS = [
@@ -401,6 +403,102 @@
          ["累计电量", false], [" " + kwh.toFixed(3) + " kWh", true]]);
       setSegments($("mon-power-meta"), [["nvidia-smi", true]]);
     }
+    feedMonitorCharts(snap);
+  }
+
+  // ------------------------------------------------- sparkline charts
+  // The nine card canvases draw each metric's rolling sampling history.
+  // Colours come from the active theme's chart palette variables; the
+  // placeholder copy goes through the shared dictionary, and a unit
+  // switch resets the histories so mixed unit scales never share a line.
+  function resolveChartColor(index) {
+    var names = ["--chart-1", "--chart-2", "--chart-3"];
+    try {
+      var style = window.getComputedStyle(document.documentElement);
+      var value = String(style.getPropertyValue(
+        names[index % names.length]) || "").trim();
+      if (value) return value;
+    } catch (exc) { /* fall back to the module palette */ }
+    return null;
+  }
+
+  function chartUnit(id) {
+    if (id === "temp") return monitorUnits === "f" ? "°F" : "°C";
+    if (id === "vram") return "GiB";
+    if (id === "pcie") return "";
+    if (id === "net") return "MB/s";
+    if (id === "power") return "W";
+    return "%";
+  }
+
+  function setupMonitorCharts() {
+    if (!window.CosmoMonitorCharts || monitorCharts) return;
+    monitorCharts = window.CosmoMonitorCharts.createMonitorCharts({
+      cardIds: cardIdList(),
+      canvasFor: function (id) { return $("mon-" + id + "-chart"); },
+      translate: function (text) {
+        return window.CosmoI18n
+          ? window.CosmoI18n.translate(text, window.CosmoI18n.locale())
+          : text;
+      },
+      colorFor: resolveChartColor,
+      unitFor: chartUnit,
+    });
+  }
+
+  function feedMonitorCharts(snap) {
+    if (!monitorCharts) return;
+    var gpus = ((snap.gpu || {}).gpus) || [];
+    var i;
+    function sampleOf(id, value, reason) {
+      if (value != null && !isNaN(Number(value))) {
+        monitorCharts.record(id, Number(value));
+        monitorCharts.setNote(id, null);
+      } else {
+        monitorCharts.setNote(id, reason || "unavailable");
+      }
+    }
+    // One sample per card, matching the value the card headline shows.
+    var cpu = snap.cpu || {};
+    sampleOf("cpu", cpu.usage_pct, cpu.usage_reason);
+    var gpuTemp = gpus.length ? gpus[0].temperature_c : null;
+    sampleOf("temp", gpuTemp,
+      gpus.length ? "gpu reports no temperature"
+                   : reasonFor(snap, "gpu"));
+    var memory = snap.memory || {};
+    sampleOf("mem", memory.available ? memory.used_pct : null,
+             memory.reason);
+    var disk = snap.disk || {};
+    sampleOf("disk", disk.available ? disk.used_pct : null,
+             disk.reason);
+    var loadSum = null;
+    for (i = 0; i < gpus.length; i++) {
+      if (gpus[i].utilization_pct != null) {
+        loadSum = (loadSum || 0) + Number(gpus[i].utilization_pct);
+      }
+    }
+    sampleOf("gpuload", loadSum, reasonFor(snap, "gpu"));
+    var vramSum = null;
+    for (i = 0; i < gpus.length; i++) {
+      if (gpus[i].memory_used_mib != null) {
+        vramSum = (vramSum || 0) + Number(gpus[i].memory_used_mib);
+      }
+    }
+    sampleOf("vram", vramSum == null ? null : vramSum / 1024,
+             reasonFor(snap, "gpu"));
+    sampleOf("pcie", gpus.length ? gpus[0].pcie_link_gen : null,
+             reasonFor(snap, "gpu"));
+    var net = snap.net || {};
+    sampleOf("net", net.available ? net.down_mbps : null,
+             net.available ? net.rate_reason : net.reason);
+    var powerSum = null;
+    for (i = 0; i < gpus.length; i++) {
+      if (gpus[i].power_draw_w != null) {
+        powerSum = (powerSum || 0) + Number(gpus[i].power_draw_w);
+      }
+    }
+    sampleOf("power", powerSum, reasonFor(snap, "gpu"));
+    monitorCharts.render();
   }
 
   function pollMonitor() {
@@ -457,12 +555,17 @@
     var celsius = $("mon-celsius");
     var fahrenheit = $("mon-fahrenheit");
     if (celsius) celsius.addEventListener("click", function () {
-      monitorUnits = "c"; pollMonitor();
+      monitorUnits = "c";
+      if (monitorCharts) monitorCharts.reset();
+      pollMonitor();
     });
     if (fahrenheit) fahrenheit.addEventListener("click", function () {
-      monitorUnits = "f"; pollMonitor();
+      monitorUnits = "f";
+      if (monitorCharts) monitorCharts.reset();
+      pollMonitor();
     });
     setupCustomization();
+    setupMonitorCharts();
   }
 
   // -------------------------------------------------- run page (parameters)
@@ -942,6 +1045,7 @@
   function applyResolvedLocale(preferred) {
     var locale = (preferred === "system") ? resolveSystemLocale() : preferred;
     if (window.CosmoI18n) window.CosmoI18n.apply(locale);
+    if (monitorCharts) monitorCharts.render();
   }
 
   // ----------------------------------------------------------------- boot
