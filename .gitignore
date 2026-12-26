@@ -4,6 +4,9 @@ __pycache__/
 data/
 *.log
 .venv/
+# stray literal %SystemDrive% path from an unexpanded env var
+%SystemDrive%/
+
 # transient test-run artifacts
 suite_*.txt
 _probe*.txt
