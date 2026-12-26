@@ -15,6 +15,7 @@ import ctypes
 import os
 import shutil
 import subprocess
+import time
 from typing import Callable, Optional
 
 NVIDIA_QUERY = ("name,temperature.gpu,power.draw,"
@@ -69,12 +70,16 @@ def parse_nvidia_smi(csv_text: str) -> list:
 class HardwareSampler:
     """Produces /api/hw snapshots and remembers peaks."""
 
-    def __init__(self, app, run_command: Optional[Callable] = None):
+    def __init__(self, app, run_command: Optional[Callable] = None,
+                 time_fn: Optional[Callable[[], float]] = None):
         self.app = app
         self._run = run_command or self._shell
+        self._time = time_fn or time.monotonic
         self.peaks: dict = {"gpu_temperature_c": None,
                             "gpu_power_w": None, "memory_used_mib": None,
                             "disk_used_pct": None}
+        self.energy_mwh = 0.0
+        self._last_energy_time: Optional[float] = None
 
     @staticmethod
     def _shell(command: list) -> str:
@@ -158,6 +163,32 @@ class HardwareSampler:
             info["reason"] = "load average unavailable on this platform"
         return info
 
+    # ------------------------------------------------------------- energy
+    def integrate_energy(self, snap: dict, now: Optional[float] = None) -> float:
+        """Accumulate total GPU power draw into an energy budget (mWh).
+
+        The integral runs over wall-clock gaps between samples; the first
+        sample only establishes the baseline.
+        """
+        now = now if now is not None else self._time()
+        gpus = []
+        if isinstance(snap, dict):
+            gpus = (snap.get("gpu") or {}).get("gpus") or []
+        total_w = 0.0
+        found = False
+        for gpu in gpus:
+            power = gpu.get("power_draw_w") if isinstance(gpu, dict) else None
+            if isinstance(power, (int, float)):
+                total_w += float(power)
+                found = True
+        previous = self._last_energy_time
+        self._last_energy_time = now
+        if not found or previous is None:
+            return self.energy_mwh
+        delta = max(0.0, float(now) - float(previous))
+        self.energy_mwh += total_w * delta / 3.6   # W*s -> mWh
+        return self.energy_mwh
+
     # ------------------------------------------------------------- sample
     def sample(self, units: str = "c") -> dict:
         """One snapshot. units="f" renders temperatures in Fahrenheit."""
@@ -177,6 +208,8 @@ class HardwareSampler:
             if not reading.get("available"):
                 unavailable.append({"item": name,
                                     "reason": reading.get("reason", "unknown")})
-        return {"units": units if units == "f" else "c", "gpu": gpu,
-                "memory": memory, "disk": disk, "cpu": cpu,
-                "peaks": dict(self.peaks), "unavailable": unavailable}
+        snapshot = {"units": units if units == "f" else "c", "gpu": gpu,
+                    "memory": memory, "disk": disk, "cpu": cpu,
+                    "peaks": dict(self.peaks), "unavailable": unavailable}
+        snapshot["energy_mwh"] = self.integrate_energy(snapshot)
+        return snapshot

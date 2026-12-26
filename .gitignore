@@ -4,3 +4,9 @@ __pycache__/
 data/
 *.log
 .venv/
+# transient test-run artifacts
+suite_*.txt
+_probe*.txt
+si.txt
+_crash.txt
+

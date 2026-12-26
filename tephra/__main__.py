@@ -11,6 +11,7 @@ import os
 import sys
 
 from .app import TephraApp
+from .instance import InstanceLock
 
 
 def _default_data_dir() -> str:
@@ -50,6 +51,8 @@ def main(argv=None) -> int:
         mode = "headless"
     else:
         mode = None  # derive from the window_mode setting
+    lock = InstanceLock(data_dir)
+    lock.acquire()  # refuses to double-open an existing instance
     app = TephraApp(data_dir, ui_dir=ui_dir, service_mode=mode)
     server = app.start(host=args.host, port=args.port)
     if app.service_mode != "headless":
@@ -63,6 +66,7 @@ def main(argv=None) -> int:
         pass
     finally:
         app.stop()
+        lock.release()
     return 0
 
 

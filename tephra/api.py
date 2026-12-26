@@ -67,6 +67,8 @@ class CoreApi:
         service.route("POST", "/api/chat", self.chat_complete)
         service.route("GET", "/api/hw", self.hw_sample)
         service.route("GET", "/api/logs", self.logs_tail)
+        service.route("GET", "/api/tools", self.tools_list)
+        service.route("POST", "/api/tools/configure", self.tools_configure)
 
     # ----------------------------------------------------------- /api/state
     def get_state(self, request):
@@ -208,6 +210,17 @@ class CoreApi:
         if units not in ("c", "f"):
             units = "c"
         return 200, self.app.hw.sample(units=units)
+
+    # ----------------------------------------------------------- /api/tools
+    def tools_list(self, request):
+        return 200, {"tools": self.app.tools.list()}
+
+    def tools_configure(self, request):
+        body = request.json()
+        result = self.app.tools.configure(
+            str(body.get("id", "")), str(body.get("path", "")),
+            str(body.get("preset", "")), str(body.get("harness", "")))
+        return (200 if result.get("ok") else 400), result
 
     # ------------------------------------------------------------ /api/logs
     def logs_tail(self, request):

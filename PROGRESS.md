@@ -14,7 +14,7 @@
 | M4 | 引擎管理 API(list/check/activate/remove/repair/import/reveal)+ 缺环境自动修复 | ✅ 完成 | tests/test_engine_manage.py 21 项通过(全量 80 项) |
 | M5 | Web UI 七页骨架 + i18n 机制(四语+跟随系统+往返稳定) | ✅ 完成 | tests/test_i18n.py 9 项通过(全量 89 项) |
 | M6 | 模型/对话/监测 API 与页面 | ✅ 完成 | tests/test_m6.py 17 项通过(全量 106 项) |
-| M7 | 验收测试套件(镜像规格 §9) | ⏳ 未开始 | — |
+| M7 | 验收测试套件(镜像规格 §9) | ✅ 完成 | tests/test_acceptance.py 23 项通过(全量 129 项) |
 
 ## 已完成设计决策(规格未明确处,自行定义并记录)
 
@@ -37,6 +37,8 @@
 17. **i18n 落地(§8)**:zh-CN 为源文;词典维护于 `tephra/i18n.py`(测试对象),服务器以 GET /i18n-data.js 动态输出同一份数据给前端,保证测试与运行时一致。DOM 观察器带源文记忆(WeakMap)与值比较循环防护;切换语言即时生效并经 /api/settings 持久化;locale=system 时按浏览器语言映射(zh→zh-CN/zh-TW,ja→ja,其余→en)。技术标识(品牌名/auto/light/dark/locale 标签)白名单不译。
 18. **M5 范围**:七页为骨架级渲染(概览/引擎/模型/设置已接真实 API;运行/对话/监测的推理与硬件数据在 M6 接)。
 19. **M6 落地细节**:模型包=models_dirs 下的一级子目录;pick 同时写 auto_model 与 last_model;import=把目标目录的父目录追加进 models_dirs(权重不搬动)。chat 经 http://host:port/v1/chat/completions 转发,附 Bearer api_key,返回 reply+latency_seconds,引擎未 loaded 时 409。hw:nvidia-smi CSV 解析(容忍短行/多列),RAM 走 Windows API,磁盘走 shutil,峰值仅存内存;units=f 转华氏;不可用项带 reason。引擎 stdout/stderr 落 data/logs/engine.log,GET /api/logs?after=N 返回增量。
+20. **M7 落地细节**:单实例锁=data/launcher.lock(pid 戳;__main__ 启动即 acquire,退出 release);pid 存活探测在 Windows 用 OpenProcess+GetExitCodeProcess(**不用 os.kill**:本机实测 os.kill(自身pid,0) 之后 threading.Thread.start() 会挂死,属环境级陷阱,已写死在 pid_alive 注释)。开机自启=Startup 文件夹内 tephra.cmd(@echo off+命令行),folder_fn 可注入。能耗积分=GPU 功率对采样间隔积分(energy_mwh,首采样仅基线)。外部工具=data/external_tools.json(id/path/preset/harness,资格=path 存在;/api/tools、/api/tools/configure)。验收套件 tests/test_acceptance.py 按 §9 八条分组镜像。
+21. **release 的 Windows 细节**:锁文件须先关读句柄再 os.remove(同进程持有句柄时删除报 WinError 32)。
 
 ## 规格疑问清单(留给规格维护者)
 
@@ -47,10 +49,12 @@
 5. 引擎进程就绪判据未规定。现拟:spawn 后轮询引擎端口 TCP 可连即 `loaded`,超时(常量 60s)或进程早亡即 `error`。可否?
 6. `vision`/`ple_io` 等取值域为自定义枚举(见设计决策 6);若上游另有合法值(如 vision=force),请补充。
 7. 版本后缀比较规则(§6『含发布后缀』)未给定义。现拟 semver 风格:数字核逐段比较;无后缀 > 有后缀;后缀按块比较(数字块按数值、字母块按字典序、数字块 precedence 低于字母块;等长前缀下块多者大)。请确认或给出上游实测期望。
-8. 除 /api/session 外的端点是否要求登录态?现拟:核心 API 不强制鉴权(局域网访问码属 §4 的 GET/POST /api/web,留待 M4 实现并决定是否全局强制)。请确认。
+8. 除 /api/session 外的端点是否要求登录态?现拟:核心 API 不强制鉴权(局域网访问码属 §4 的 GET/POST /api/web,留待 M4 实现并决定是否全局强制)。请确认。(注:/api/web 本身尚未实现,留待后续轮次。)
+9. 外部工具配置(preset/harness)在 §5 无对应键。现独立存于 data/external_tools.json(经 /api/tools/configure 写入,资格=path 存在)。是否应并入 settings schema(如 external_tools 对象键)?
+10. §9『功耗与电量积分』:桌面形态无电池可读;现仅实现 GPU 功率对时间积分(energy_mwh)。是否需要为笔记本电池补一路 Win32 POWER_STATUS 读取?
 
 ## 下一会话接续点
 
-- M2–M6 已完成:106 项测试通过,已提交。
-- M7 计划:`tests/test_acceptance.py` 镜像规格 §9(引擎监测解析、传感器/PCIe 解析与降级、功耗积分与峰值、单实例、自启登记、窗口几何记忆、外部工具配置、自检、打包验证等价物);配套落地:单实例锁(data/launcher.lock)、开机自启登记(Startup 文件夹)、能耗积分(hw)、外部工具配置(data/external_tools.json + /api/tools)。
+- M0–M7 全部完成:129 项测试通过(21+21+17+21+9+17+23),全部已提交。
+- 已知留白(非阻塞):/api/web(局域网开关+访问码独立端点)未单列,web_lan/web_token 键已可经 settings 读写;运行页/对话页为骨架级(参数表单未全部接线到引擎);外部工具尚无专属 UI 页(仅 API);i18n 的 DOM 观察器为浏览器端逻辑,测试覆盖词典层与静态资产层。
 - 每里程碑结束:跑全量测试 → git commit(本地)→ 更新本文件。

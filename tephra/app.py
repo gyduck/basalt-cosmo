@@ -23,6 +23,7 @@ from .engine_control import EngineController
 from .engine_manage import EngineManager, FixManager
 from .hw import HardwareSampler
 from .models_manage import ModelManager
+from .tools import ExternalToolsStore
 from .session import SessionManager
 from .settings_store import SettingsStore
 from .watchdog import Watchdog
@@ -51,6 +52,7 @@ class TephraApp:
         self.models = ModelManager(self)
         self.chat = ChatService(self)
         self.hw = HardwareSampler(self)
+        self.tools = ExternalToolsStore(self.data_dir)
         self.watchdog = None
         self.last_heartbeat: Optional[float] = None
         self.window_open: Optional[bool] = None
