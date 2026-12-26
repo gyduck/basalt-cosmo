@@ -1,0 +1,44 @@
+# Tephra — 实现进度
+
+> 唯一行为合同:`../CLEANROOM-SPEC.md`。本文件记录里程碑状态与留给规格维护者的疑问。
+> 黑盒参考:运行中的启动器 `http://127.0.0.1:8799`(仅 HTTP API 观察,未读其源码)。
+
+## 里程碑状态
+
+| 里程碑 | 内容 | 状态 | 测试 |
+|---|---|---|---|
+| M0 | 项目骨架、LICENSE(MIT)、git 本地初始化、PROGRESS.md | ✅ 完成 | — |
+| M1 | 配置 schema + JSON 存储 + 校验(类型/枚举/边界/保护键/脱敏/损坏恢复) | ✅ 完成 | tests/test_settings.py 21 项通过 |
+| M2 | HTTP 服务 + 核心 API(/api/state、/api/settings、/api/heartbeat、/api/session)+ 静态资源服务 | 🔄 进行中 | — |
+| M3 | 引擎生命周期(spawn/stop/restart、相位)+ 看门狗 + 引擎版本解析(含发布后缀) | ⏳ 未开始 | — |
+| M4 | 引擎管理 API(list/check/activate/remove/repair/import/reveal)+ 缺环境自动修复 | ⏳ 未开始 | — |
+| M5 | Web UI 七页骨架 + i18n 机制(四语+跟随系统+往返稳定) | ⏳ 未开始 | — |
+| M6 | 模型/对话/监测 API 与页面 | ⏳ 未开始 | — |
+| M7 | 验收测试套件(镜像规格 §9) | ⏳ 未开始 | — |
+
+## 已完成设计决策(规格未明确处,自行定义并记录)
+
+1. **配置键全集(51 个可写键)**:以黑盒观察到的运行实例键集为准(协议字段名允许复用),默认值多数沿用观察值;`password_set` 为派生只读标志(由 auth 存储是否存在口令推导),不是可写 schema 键。登录口令哈希存于独立 `data/auth.json`,不混入 settings.json。
+2. **保护键**:`engine_dir`、`python` 仅特权写入(引擎页/修复工具路径);通用 `POST /api/settings` 拒绝它们,除非调用方显式声明特权(内部工具用)。
+3. **损坏恢复**:settings.json 解析失败 → 隔离为 `settings.json.corrupt-<时间戳>`,回落出厂值;单个已存键值非法 → 仅该键回落,并记入 `load_warnings`。
+4. **未知键容忍**:schema 之外的磁盘键保留在 `extras`,保存时原样写回。
+5. **脱敏规则**:secret 键(api_key/modelscope_token/web_token)在公开视图(如 /api/state)中以 6 个圆点呈现非空值,空值保持空;`GET /api/settings` 返回完整值(与运行实例观察一致)。
+6. **枚举取值域**:locale ∈ {system, zh-CN, zh-TW, en, ja}(system 即跟随系统);vision ∈ {off, dynamic, on};ple_io ∈ {ram, disk};model_source ∈ {huggingface, modelscope};theme ∈ {auto, light, dark};window_mode ∈ {edge, browser, window};window_close_action ∈ {ask, minimize, exit}。
+7. **引擎可执行约定**(规格未指明引擎文件名):版本目录内优先 `engine.exe`(Windows),其次 `engine.py`(以 settings.python 启动,便于测试用假引擎)。spawn 参数约定:`--port <引擎端口>` 等;细节在 M3 固化。
+8. **数据目录**:默认 `<项目根>/data/`(settings.json、auth.json、logs/),`--data-dir` 可覆盖;符合规格 §2『启动器旁的工作区目录』。
+
+## 规格疑问清单(留给规格维护者)
+
+1. §5 『专家缓存与内存预算系列』未列具体键名。现采用黑盒观察到的键名(`expert_cache`、`peer_reserve_mib`、`resident_budget_gib`、`vram_reserve_mib`、`ram_reserve_mib`、`checkpoint_pool_mib`、`spec`)。是否符合预期?
+2. `engine_repo` 出厂默认:运行实例指向 fork 仓库;本项目暂以空串(未配置)为默认,候选源列表留待 M4 定义。默认值应是什么?
+3. §6 看门狗『无窗口』判据:纯 Web 形态下『窗口』如何界定?现拟实现为:心跳独立于窗口标志,`window_open` 由 UI 显式上报(心跳到达不自动等价于开窗)。若规格意图是『心跳即窗口信号』,请确认。
+4. §4 只列 `GET /api/session`;登录/登出/锁定的写路径未给出。现拟扩展 `POST /api/session {action: login|logout}`,失败计数与锁定期按 §5 键实现。端点形态是否接受?
+5. 引擎进程就绪判据未规定。现拟:spawn 后轮询引擎端口 TCP 可连即 `loaded`,超时(常量 60s)或进程早亡即 `error`。可否?
+6. `vision`/`ple_io` 等取值域为自定义枚举(见设计决策 6);若上游另有合法值(如 vision=force),请补充。
+7. 版本后缀比较规则(§6『含发布后缀』)未给定义。现拟 semver 风格:数字核逐段比较;无后缀 > 有后缀;后缀按块比较(数字块按数值、字母块按字典序、数字块 precedence 低于字母块;等长前缀下块多者大)。请确认或给出上游实测期望。
+
+## 下一会话接续点
+
+- M2 进行中:`tephra/webserver.py`(路由 + 静态服务)、`tephra/api.py`(核心 API)、`tephra/session.py`(登录态)、`tephra/app.py`(装配)与 tests/test_api.py。
+- M3 计划:`tephra/engine_versions.py`、`tephra/engine_control.py`、`tephra/watchdog.py` 与对应测试;假引擎用 `engine.py` 约定落盘测试。
+- 每里程碑结束:跑全量测试 → git commit(本地)→ 更新本文件。
