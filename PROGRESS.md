@@ -21,7 +21,7 @@
 | 条目 | 内容 | 状态 | 测试 |
 |---|---|---|---|
 | F1 | §13 A7:GET/POST /api/web + 套接字重绑 | ✅ 完成 | tests/test_web_access.py 15 项通过(全量 144 项) |
-| F2 | 运行页/对话页功能化 | ⏳ 进行中 | — |
+| F2 | 运行页/对话页功能化 | ✅ 完成 | tests/test_run_chat.py 10 项通过(全量 154 项) |
 | F3 | §13 A6:Win32 电池读取(可选扩展) | ⏳ 未开始 | — |
 | F4 | i18n 补强:观察器纯逻辑测试 + /i18n-data.js 一致性 | ⏳ 未开始 | — |
 
@@ -49,6 +49,7 @@
 20. **M7 落地细节**:单实例锁=data/launcher.lock(pid 戳;__main__ 启动即 acquire,退出 release);pid 存活探测在 Windows 用 OpenProcess+GetExitCodeProcess(**不用 os.kill**:本机实测 os.kill(自身pid,0) 之后 threading.Thread.start() 会挂死,属环境级陷阱,已写死在 pid_alive 注释)。开机自启=Startup 文件夹内 tephra.cmd(@echo off+命令行),folder_fn 可注入。能耗积分=GPU 功率对采样间隔积分(energy_mwh,首采样仅基线)。外部工具=data/external_tools.json(id/path/preset/harness,资格=path 存在;/api/tools、/api/tools/configure)。验收套件 tests/test_acceptance.py 按 §9 八条分组镜像。
 21. **release 的 Windows 细节**:锁文件须先关读句柄再 os.remove(同进程持有句柄时删除报 WinError 32)。
 22. **F1(/api/web,§13 A7)落地细节**:GET /api/web 返回 {lan, token(掩码,规则同设计决策 5), port, urls};POST /api/web {enabled, token?} 校验后经 settings store 写 web_lan/web_token,由订阅监听器触发套接字重绑——web_lan 决定绑定地址(0.0.0.0 ↔ 启动地址),ui_port 决定端口,两个键各管一维;经 /api/settings 写同键同样触发重绑。替换套接字先创建后退役旧套接字,绑定失败保留现服务并把错误记在 app.rebind_error(仅随 POST /api/web 响应外显)。web_lan=True 在下次启动时即生效。__main__ 改为停靠在 app.wait_until_stopped() 上而非单个 server 对象,重绑换 socket 不终止进程;TephraServer.stop() 对从未开始服务的实例跳过 shutdown 握手。urls 的局域网地址枚举为尽力而为(gethostbyname_ex 回落 UDP 路由探测),测试只断言回环项。
+23. **F2(运行页/对话页)落地细节**:运行页表单字段与 settings 键一一对应并在 change 事件即持久化(max_context/vram_reserve_mib/kv_resident/max_running → POST /api/settings;模型下拉经 /api/models/pick);温度无 schema 键(观察到的键集无此键),作为每请求参数在运行页与对话页间共享。启动/重启/停止按钮回显后端消息并刷新相位;引擎状态行(版本/相位/PID)与实时统计(总延迟/首 token 延迟/解码速度/词元)由 /api/state 轮询与最近一次对话统计渲染,/api/chat 的 stats 增转引擎自报 timings(ttft_ms/decode_tps/prompt_tps)与 usage.total_tokens(容忍缺省与畸形)。对话页整段历史随每轮重发;§4 契约为阻塞式 POST,"流式"在 UI 层实现为对已收到文本的分块渐进渲染;每条回复附延迟元信息,会话汇总条统计轮数/平均延迟/累计词元,另有清空按钮与 Enter 发送。i18n 观察器扩展:rememberSource(动态标签换源后重学源文,相位词等动态值语言往返不残留)与 data-no-translate(对话正文为数据非文案,观察者不译不学源);全部动态 UI 文案以源文写入 DOM 交由观察器就地翻译。UI 新增 /api/heartbeat 心跳(15s 一次,window_open=标签页可见性),补齐看门狗依赖的 UI 存活信号(此前 UI 从未发心跳)。
 
 ## 规格疑问清单(留给规格维护者)
 
@@ -66,5 +67,6 @@
 ## 下一会话接续点
 
 - M0–M7 全部完成:129 项测试通过(21+21+17+21+9+17+23),全部已提交。
-- 已知留白(非阻塞):/api/web(局域网开关+访问码独立端点)未单列,web_lan/web_token 键已可经 settings 读写;运行页/对话页为骨架级(参数表单未全部接线到引擎);外部工具尚无专属 UI 页(仅 API);i18n 的 DOM 观察器为浏览器端逻辑,测试覆盖词典层与静态资产层。
+- 已知留白(非阻塞):外部工具尚无专属 UI 页(仅 API);对话历史不跨页面重载持久(刷新即新会话);/api/chat 为阻塞式中转,引擎侧 SSE 流式转发未做(§4 契约未要求)。
+- 已补齐(原留白):/api/web 独立端点(F1);运行页/对话页功能化(F2,含浏览器端实测:表单持久化、生命周期按钮、多轮对话、延迟元信息、汇总条、三语往返)。
 - 每里程碑结束:跑全量测试 → git commit(本地)→ 更新本文件。

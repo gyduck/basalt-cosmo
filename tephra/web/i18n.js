@@ -20,10 +20,19 @@
     return Object.prototype.hasOwnProperty.call(table, text) ? table[text] : text;
   }
 
+  function isVerbatim(node) {
+    // Conversation data and other verbatim content carries
+    // data-no-translate on itself or an ancestor; the observer leaves it
+    // alone and never learns a source for it.
+    if (!node || !node.closest) return false;
+    return !!node.closest("[data-no-translate]");
+  }
+
   function translateTextNode(node, locale) {
     if (node.nodeType !== 3) return;
     var text = node.nodeValue;
     if (!text || !text.trim()) return;
+    if (isVerbatim(node.parentElement)) return;
     if (!sourceMemory.has(node)) sourceMemory.set(node, text);
     var target = translateText(sourceMemory.get(node), locale);
     if (node.nodeValue !== target) node.nodeValue = target;
@@ -33,8 +42,15 @@
     if (!el.getAttribute) return;
     var value = el.getAttribute("placeholder");
     if (value == null) return;
+    if (isVerbatim(el)) return;
     if (!sourceMemory.has(el)) sourceMemory.set(el, value);
     el.setAttribute("placeholder", translateText(sourceMemory.get(el), locale));
+  }
+
+  function rememberSource(node, text) {
+    // Re-educate a node whose live content the controller just replaced:
+    // the next language switch restores this text, not a stale one.
+    sourceMemory.set(node, text);
   }
 
   function translateSubtree(root, locale) {
@@ -84,6 +100,7 @@
   window.TephraI18n = {
     apply: apply,
     translate: translateText,
+    rememberSource: rememberSource,
     locale: function () { return currentLocale; },
     start: function () {
       observer.observe(document.body,

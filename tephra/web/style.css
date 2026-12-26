@@ -55,4 +55,29 @@ label span { color: var(--dim); min-width: 90px; }
 }
 .log { font-family: ui-monospace, Consolas, monospace; font-size: 12px;
   white-space: pre-wrap; min-height: 80px; }
+/* finishing round: run page status lines and chat conversation chrome */
+.state-line { color: var(--dim); font-size: 12px; min-height: 16px; margin: 6px 0 0; }
+.stat-row { display: flex; gap: 4px; padding: 2px 0; }
+.stat-value { color: var(--ink); font-family: ui-monospace, Consolas, monospace; }
+.summary-bar {
+  color: var(--dim); font-size: 12px; padding: 6px 8px; margin-bottom: 8px;
+  border: 1px dashed var(--line); border-radius: 6px;
+}
+.chat-log {
+  list-style: none; padding: 0; margin: 0 0 10px; max-height: 320px;
+  overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+}
+.chat-msg { max-width: 85%; }
+.chat-msg.user { align-self: flex-end; }
+.chat-msg.user .chat-body {
+  background: var(--accent); color: #fff; border-radius: 10px 10px 2px 10px;
+  padding: 8px 10px; white-space: pre-wrap;
+}
+.chat-msg.assistant .chat-body {
+  background: var(--bg); border: 1px solid var(--line);
+  border-radius: 10px 10px 10px 2px; padding: 8px 10px; white-space: pre-wrap;
+}
+.chat-meta { color: var(--dim); font-size: 11px; margin-top: 3px; }
+.chat-status { color: var(--dim); font-size: 12px; font-style: italic; }
+.chat-error { color: #e05c5c; font-size: 12px; }
 

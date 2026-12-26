@@ -72,9 +72,34 @@ class ChatService:
         if reply is None:
             return {"ok": False, "message": "engine returned no choice",
                     "stats": {"latency_seconds": round(elapsed, 4)}}
-        return {"ok": True, "reply": reply,
-                "stats": {"latency_seconds": round(elapsed, 4),
-                          "engine_port": int(self.app.settings.get("port"))}}
+        stats = {"latency_seconds": round(elapsed, 4),
+                 "engine_port": int(self.app.settings.get("port"))}
+        stats.update(self._reported_metrics(raw))
+        return {"ok": True, "reply": reply, "stats": stats}
+
+    @staticmethod
+    def _reported_metrics(raw) -> dict:
+        """Forward engine-reported timing and usage figures, when present.
+
+        The console renders first-token latency and decode speed from these;
+        an engine that reports none simply omits the fields, and unknown
+        shapes are ignored rather than raising.
+        """
+        if not isinstance(raw, dict):
+            return {}
+        out = {}
+        timings = raw.get("timings")
+        if isinstance(timings, dict):
+            for name in ("ttft_ms", "decode_tps", "prompt_tps"):
+                value = timings.get(name)
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    out[name] = round(float(value), 1)
+        usage = raw.get("usage")
+        if isinstance(usage, dict):
+            total = usage.get("total_tokens")
+            if isinstance(total, int) and not isinstance(total, bool):
+                out["total_tokens"] = total
+        return out
 
     @staticmethod
     def _extract_reply(raw) -> str | None:

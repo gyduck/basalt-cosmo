@@ -35,6 +35,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "发送": "發送", "温度": "溫度", "上下文": "上下文",
         "GPU / CPU / 内存 / 显存": "GPU / CPU / 記憶體 / 顯示記憶體",
         "GPU / CPU / 内存 / 磁盘": "GPU / CPU / 記憶體 / 磁碟",
+        # --- finishing round: run page and chat page copy -------------------
+        "推理参数": "推理參數", "显存预算": "顯示記憶體預算",
+        "KV 常驻": "KV 常駐", "并发请求": "並發請求", "引擎": "引擎",
+        "实时统计": "即時統計", "清空": "清空", "暂无回复": "尚無回覆",
+        "等待引擎回复…": "等待引擎回覆…", "轮": "輪", "平均延迟": "平均延遲",
+        "累计词元": "累計詞元", "首 token 延迟": "首 token 延遲",
+        "解码速度": "解碼速度", "总延迟": "總延遲", "延迟": "延遲",
+        "词元": "詞元", "已保存": "已儲存", "保存失败": "儲存失敗",
     },
     "en": {
         "总览": "Overview", "引擎管理": "Engine Management",
@@ -58,6 +66,16 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "温度": "Temperature", "上下文": "Context",
         "GPU / CPU / 内存 / 显存": "GPU / CPU / Memory / VRAM",
         "GPU / CPU / 内存 / 磁盘": "GPU / CPU / Memory / Disk",
+        # --- finishing round: run page and chat page copy -------------------
+        "推理参数": "Inference parameters", "显存预算": "VRAM budget",
+        "KV 常驻": "KV resident", "并发请求": "Concurrent requests",
+        "引擎": "Engine", "实时统计": "Live statistics", "清空": "Clear",
+        "暂无回复": "No replies yet", "等待引擎回复…": "Waiting for the engine…",
+        "轮": " turns", "平均延迟": "average latency",
+        "累计词元": "tokens total", "首 token 延迟": "first-token latency",
+        "解码速度": "decode speed", "总延迟": "total latency",
+        "延迟": "latency", "词元": "tokens", "已保存": "saved",
+        "保存失败": "save failed",
     },
     "ja": {
         "总览": "概要", "引擎管理": "エンジン管理", "模型管理": "モデル管理",
@@ -81,6 +99,15 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "温度": "温度", "上下文": "コンテキスト",
         "GPU / CPU / 内存 / 显存": "GPU / CPU / メモリ / VRAM",
         "GPU / CPU / 内存 / 磁盘": "GPU / CPU / メモリ / ディスク",
+        # --- finishing round: run page and chat page copy -------------------
+        "推理参数": "推論パラメータ", "显存预算": "VRAM予算",
+        "KV 常驻": "KV常駐", "并发请求": "同時リクエスト", "引擎": "エンジン",
+        "实时统计": "ライブ統計", "清空": "クリア", "暂无回复": "返信まだなし",
+        "等待引擎回复…": "エンジンの応答待ち…", "轮": "ターン",
+        "平均延迟": "平均レイテンシ", "累计词元": "合計トークン",
+        "首 token 延迟": "初回トークンレイテンシ", "解码速度": "デコード速度",
+        "总延迟": "総レイテンシ", "延迟": "レイテンシ", "词元": "トークン",
+        "已保存": "保存済み", "保存失败": "保存失敗",
     },
 }
 
