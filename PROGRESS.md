@@ -10,7 +10,7 @@
 | M0 | 项目骨架、LICENSE(MIT)、git 本地初始化、PROGRESS.md | ✅ 完成 | — |
 | M1 | 配置 schema + JSON 存储 + 校验(类型/枚举/边界/保护键/脱敏/损坏恢复) | ✅ 完成 | tests/test_settings.py 21 项通过 |
 | M2 | HTTP 服务 + 核心 API(/api/state、/api/settings、/api/heartbeat、/api/session)+ 静态资源服务 | ✅ 完成 | tests/test_api.py 21 项通过(全量 42 项) |
-| M3 | 引擎生命周期(spawn/stop/restart、相位)+ 看门狗 + 引擎版本解析(含发布后缀) | ⏳ 未开始 | — |
+| M3 | 引擎生命周期(spawn/stop/restart、相位)+ 看门狗 + 引擎版本解析(含发布后缀) | ✅ 完成 | tests/test_engine.py 17 项通过(全量 59 项) |
 | M4 | 引擎管理 API(list/check/activate/remove/repair/import/reveal)+ 缺环境自动修复 | ⏳ 未开始 | — |
 | M5 | Web UI 七页骨架 + i18n 机制(四语+跟随系统+往返稳定) | ⏳ 未开始 | — |
 | M6 | 模型/对话/监测 API 与页面 | ⏳ 未开始 | — |
@@ -29,6 +29,9 @@
 9. **M2 落地细节**:HTTP 服务用标准库 `http.server`(ThreadingHTTPServer + 自研路由),遵守 README『无第三方运行时依赖』;静态挂载带路径穿越防护,目录回落 index.html;`/api/*` 未命中返回 JSON 404。
 10. **登录首跑语义**:auth.json 无口令时,首次 login 的任意非空口令即设为账户口令(password_set 由此变真);口令以盐+SHA-256 摘要存储。会话令牌仅存内存,重启即需重新登录。
 11. **运行模式(A3)**:`--no-window`/`--keep-alive` → headless(看门狗禁用);否则由 window_mode 推导(edge/browser/window → window,其余 → web);模式在 /api/state 的 console.mode 显式暴露,便于测试断言。
+12. **看门狗与零心跳**:从未收到心跳时视为存活(控制台可能尚未打开);首次心跳后才开始计算陈旧度。watchdog_seconds=0 亦禁用看门狗。
+13. **引擎 spawn 约定(M3 固化)**:命令 = [解释器?, 引擎路径, `--host <host>`, `--port <port>`] + shlex 拆分 extra_args;cwd=版本目录;就绪判据=引擎端口 TCP 可连(轮询 0.25s,默认 60s 超时);早亡/超时→error;start 前置检查:模型存在(auto_model 路径存在,或 models_dirs 下至少一个包目录)、端口空闲;重复 start 返回 409 冲突。API:POST /api/engine/start|stop|restart。
+14. **模型存在性判据**:auto_model 非空时以其路径存在为准;否则以 models_dirs 扫描到至少一个模型包目录为准。
 
 ## 规格疑问清单(留给规格维护者)
 
@@ -43,6 +46,6 @@
 
 ## 下一会话接续点
 
-- M2 已完成:webserver.py / api.py / session.py / app.py / __main__.py / tests/test_api.py 全部落地,42 项测试通过,已提交。
-- M3 计划:`tephra/engine_versions.py`(版本目录解析+后缀比较)、`tephra/engine_control.py`(spawn/stop/restart、相位机、就绪判据=端口 TCP 可连、60s 超时)、`tephra/watchdog.py`(A3 三模式)与对应测试;假引擎用 `engine.py` 约定落盘测试。
+- M2/M3 已完成:webserver.py / api.py / session.py / app.py / __main__.py / engine_versions.py / engine_control.py / watchdog.py 落地,59 项测试通过,已提交。
+- M4 计划:`tephra/engine_manage.py`(list/check/activate/remove/import/reveal/repair)+ 缺环境自动修复 + 下载状态机(进度/取消)+ /api/engines* 路由与测试;候选源列表按 A2 定义并写入 README。
 - 每里程碑结束:跑全量测试 → git commit(本地)→ 更新本文件。

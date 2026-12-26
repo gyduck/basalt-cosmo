@@ -18,8 +18,10 @@ import time
 from typing import Optional
 
 from .api import CoreApi
+from .engine_control import EngineController
 from .session import SessionManager
 from .settings_store import SettingsStore
+from .watchdog import Watchdog
 from .webserver import TephraHttpService, TephraServer
 
 WINDOW_MODES = ("edge", "browser", "window")
@@ -28,25 +30,6 @@ WINDOW_MODES = ("edge", "browser", "window")
 def derive_service_mode(window_mode: str) -> str:
     """Map a window_mode setting onto the A3 run-mode vocabulary."""
     return "window" if window_mode in WINDOW_MODES else "web"
-
-
-class IdleEngine:
-    """Placeholder engine holder used until milestone 3 wires real control.
-
-    Reports a permanently idle engine so /api/state stays well-formed.
-    """
-
-    def status(self) -> dict:
-        return {"phase": "idle", "version": None, "pid": None, "port": None}
-
-    def start(self) -> dict:
-        return {"ok": False, "message": "engine control arrives in M3"}
-
-    def stop(self) -> dict:
-        return {"ok": False, "message": "engine control arrives in M3"}
-
-    def restart(self) -> dict:
-        return {"ok": False, "message": "engine control arrives in M3"}
 
 
 class TephraApp:
@@ -58,7 +41,8 @@ class TephraApp:
         self.sessions = SessionManager(
             os.path.join(self.data_dir, "auth.json"),
             settings_getter=self.settings.get)
-        self.engine = IdleEngine()
+        self.engine = EngineController(self)
+        self.watchdog = None
         self.last_heartbeat: Optional[float] = None
         self.window_open: Optional[bool] = None
         if service_mode in ("window", "web", "headless"):
@@ -73,7 +57,7 @@ class TephraApp:
         self._server: Optional[TephraServer] = None
 
     # ------------------------------------------------------------- heartbeat
-    def note_heartbeat(self, window_open: Optional[bool]) -> None:
+    def note_heartbeat(self, window_open: Optional[bool] = None) -> None:
         self.last_heartbeat = time.monotonic()
         if isinstance(window_open, bool):
             self.window_open = window_open
@@ -108,6 +92,27 @@ class TephraApp:
                 if os.path.isdir(full):
                     found.append({"name": name, "path": full})
         return found
+
+    # -------------------------------------------------------------- watchdog
+    def attach_watchdog(self, exit_fn=None) -> Watchdog:
+        """Create and start the watchdog for this app's run mode.
+
+        Retiring stops the engine first when stop_engine_on_exit is set,
+        then calls exit_fn (default: interpreter exit).
+        """
+        import sys
+
+        def retire(reason: str) -> None:
+            if self.settings.get("stop_engine_on_exit"):
+                try:
+                    self.engine.stop()
+                except Exception:
+                    pass
+            (exit_fn or sys.exit)(0)
+
+        self.watchdog = Watchdog(self, on_retire=retire)
+        self.watchdog.start_background()
+        return self.watchdog
 
     # ---------------------------------------------------------------- server
     def start(self, host: str = "127.0.0.1", port: Optional[int] = None) -> TephraServer:

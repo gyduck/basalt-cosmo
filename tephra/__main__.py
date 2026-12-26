@@ -52,6 +52,8 @@ def main(argv=None) -> int:
         mode = None  # derive from the window_mode setting
     app = TephraApp(data_dir, ui_dir=ui_dir, service_mode=mode)
     server = app.start(host=args.host, port=args.port)
+    if app.service_mode != "headless":
+        app.attach_watchdog()
     url = "http://%s:%d/" % (server.host, server.port)
     print("tephra console: %s (mode=%s, data=%s)" % (url, app.service_mode, app.data_dir))
     sys.stdout.flush()

@@ -44,6 +44,9 @@ class CoreApi:
         service.route("POST", "/api/heartbeat", self.post_heartbeat)
         service.route("GET", "/api/session", self.get_session)
         service.route("POST", "/api/session", self.post_session)
+        service.route("POST", "/api/engine/start", self.engine_start)
+        service.route("POST", "/api/engine/stop", self.engine_stop)
+        service.route("POST", "/api/engine/restart", self.engine_restart)
 
     # ----------------------------------------------------------- /api/state
     def get_state(self, request):
@@ -97,6 +100,19 @@ class CoreApi:
         app = self.app
         app.note_heartbeat(body.get("window_open"))
         return 200, {"ok": True, "mode": app.service_mode}
+
+    # ------------------------------------------------------- /api/engine/*
+    def engine_start(self, request):
+        result = self.app.engine.start()
+        return (200 if result.get("ok") else 409), result
+
+    def engine_stop(self, request):
+        result = self.app.engine.stop()
+        return 200, result
+
+    def engine_restart(self, request):
+        result = self.app.engine.restart()
+        return (200 if result.get("ok") else 409), result
 
     # --------------------------------------------------------- /api/session
     def get_session(self, request):
