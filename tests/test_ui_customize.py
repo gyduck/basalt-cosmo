@@ -293,5 +293,40 @@ class EditModeStructureTests(unittest.TestCase):
                               "%s missing %r" % (locale, source))
                 self.assertEqual(roundtrip(source, locale), source)
 
+
+
+class DragReorderStructureTests(unittest.TestCase):
+    """F8 (spec section 3): long-press drag reordering -- the pointer state
+    machine, its threshold injection points, and the drag visual rules."""
+
+    def test_drag_css_rules_exist(self):
+        css = read_web("style.css")
+        dragging = re.search(r"\.monitor-grid\.is-dragging \{([^}]*)\}", css)
+        pass_through = re.search(
+            r"\.monitor-grid\.is-dragging \.mon-card \{([^}]*)\}", css)
+        drag_card = re.search(r"\.mon-card\.is-drag \{([^}]*)\}", css)
+        target = re.search(r"\.mon-card\.is-drop-target \{([^}]*)\}", css)
+        self.assertTrue(dragging and pass_through and drag_card and target,
+                        "drag rules missing from style.css")
+        self.assertIn("user-select: none", dragging.group(1))
+        self.assertIn("pointer-events: none", pass_through.group(1))
+
+    def test_state_machine_exposes_threshold_injection_points(self):
+        js = read_web("card-customize.js")
+        for marker in ("longPressMs", "moveThreshold", "pointerDown",
+                       "pointerMove", "pointerUp", "pointerCancel",
+                       "dropOrder", "insertionIndex", "is-dragging",
+                       "is-drop-target"):
+            self.assertIn(marker, js)
+        # the default hold time is the spec's ~350ms
+        self.assertIn("? env.longPressMs : 350;", js)
+
+    def test_drop_persists_through_the_write_queue(self):
+        js = read_web("card-customize.js")
+        # the drop commits the reordered monitor_order through the
+        # serialised queue, never a bare write
+        self.assertIn("commit(function (currentOrder, hidden)", js)
+        self.assertIn("dropOrder(currentOrder, id, index)", js)
+
 if __name__ == "__main__":
     unittest.main()

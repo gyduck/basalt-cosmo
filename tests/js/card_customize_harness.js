@@ -283,6 +283,174 @@ function hideButtonsOf(cardEl) {
   check("released gate restores the managed card to visibility",
     gatedCards["net"].style.store.display === "");
 
+  // ---- long-press drag reordering (F8) ------------------------------------
+  // A dedicated board with fixed card rectangles (one row of a grid) so the
+  // insertion rule runs deterministically; the long-press threshold is
+  // injected short so the state machine exercises on real timers.
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const DRAG_RECTS = {
+    cpu: { left: 0, top: 0, width: 180, height: 130 },
+    temp: { left: 200, top: 0, width: 180, height: 130 },
+    mem: { left: 400, top: 0, width: 180, height: 130 },
+    net: { left: 600, top: 0, width: 180, height: 130 },
+  };
+  const dragCards = {};
+  Object.keys(DRAG_RECTS).forEach(function (id) {
+    const card = makeElement("div");
+    card.setAttribute("data-mc-card", id);
+    dragCards[id] = card;
+  });
+  const dragDoc = {
+    documentElement: makeElement("html"),
+    createElement: makeElement,
+    querySelector(selector) {
+      const match = /^\[data-mc-card="(.+)"\]$/.exec(selector);
+      if (!match) throw new Error("unsupported selector " + selector);
+      return dragCards[match[1]] || null;
+    },
+  };
+  let dragState = { order: [], hidden: [] };
+  const dragWrites = [];
+  const dragGrid = makeElement("div");
+  const dragBoard = mod.createCardBoard({
+    document: dragDoc,
+    cardIds: ["cpu", "temp", "mem", "net"],
+    readState() {
+      return { order: dragState.order.slice(), hidden: dragState.hidden.slice() };
+    },
+    writeState(order, hidden) {
+      dragWrites.push({ order: order.slice(), hidden: hidden.slice() });
+      dragState = { order: order.slice(), hidden: hidden.slice() };
+      return new Promise((resolve) => setTimeout(resolve, 10));
+    },
+    labelFor(id) { return "card-" + id; },
+    panelHost: makeElement("div"),
+    toggleButton: makeElement("button"),
+    gridHost: dragGrid,
+    cardRect(id) { return DRAG_RECTS[id] || null; },
+    longPressMs: 40,
+    moveThreshold: 6,
+  });
+  dragBoard.activate();
+  dragBoard.setEditOpen(true);
+
+  // Pure insertion/drop rules first.
+  const pureRects = {
+    a: { left: 0, top: 0, width: 100, height: 100 },
+    b: { left: 100, top: 0, width: 100, height: 100 },
+    c: { left: 200, top: 0, width: 100, height: 100 },
+  };
+  const pureLookup = function (id) { return pureRects[id] || null; };
+  check("insertionIndex: pointer right of a midline inserts past it",
+    dragBoard.insertionIndex(["a", "b", "c"], "a", 150, 50, pureLookup) === 1);
+  check("insertionIndex: pointer left of a midline inserts before it",
+    dragBoard.insertionIndex(["a", "b", "c"], "a", 120, 50, pureLookup) === 0);
+  // The pointer above every row inserts before the first one: with "b"
+  // removed from the sequence the insertion index is 0 (before "a").
+  check("insertionIndex: pointer above a row inserts before it",
+    dragBoard.insertionIndex(["a", "b", "c"], "b", 50, -10, pureLookup) === 0);
+  check("insertionIndex: pointer below every row drops at the end",
+    dragBoard.insertionIndex(["a", "b", "c"], "a", 50, 300, pureLookup) === 2);
+  check("insertionIndex: zero-sized rects are skipped",
+    dragBoard.insertionIndex(["a", "b"], "a", 50, 50, function () {
+      return { left: 0, top: 0, width: 0, height: 0 };
+    }) === 1);
+  check("dropOrder reinserts the card at the clamped index",
+    JSON.stringify(dragBoard.dropOrder(["a", "b", "c"], "a", 99)) ===
+      JSON.stringify(["b", "c", "a"]) &&
+    JSON.stringify(dragBoard.dropOrder(["a", "b", "c"], "c", -5)) ===
+      JSON.stringify(["c", "a", "b"]));
+
+  // Outside edit mode the pointer gesture does nothing.
+  dragBoard.setEditOpen(false);
+  dragBoard.pointerDown("cpu", 50, 50);
+  await sleep(60);
+  check("pointer gestures outside edit mode never start a drag",
+    dragBoard.dragPhase() === "idle" && dragWrites.length === 0);
+  dragBoard.setEditOpen(true);
+
+  // Moving past the threshold before the long-press fires cancels: the
+  // gesture was a click or a scroll.
+  dragBoard.pointerDown("cpu", 50, 50);
+  dragBoard.pointerMove(80, 50);          // 30px > the 6px threshold
+  check("move past threshold before long-press cancels the pending drag",
+    dragBoard.dragPhase() === "idle");
+  await sleep(60);                        // past the long-press window
+  check("a cancelled pending drag never starts after the threshold",
+    dragBoard.dragPhase() === "idle");
+  dragBoard.pointerUp();
+  check("releasing a cancelled gesture writes nothing",
+    dragWrites.length === 0);
+
+  // Hold past the long-press: the drag starts, the card follows the pointer,
+  // and the insertion target highlights.
+  dragBoard.pointerDown("cpu", 50, 50);
+  dragBoard.pointerMove(52, 51);          // micro-move, still pending
+  await sleep(60);
+  check("holding past the long-press starts the drag",
+    dragBoard.dragPhase() === "dragging" &&
+    dragGrid.classList.contains("is-dragging") &&
+    dragCards["cpu"].classList.contains("is-drag"));
+  dragBoard.pointerMove(450, 50);
+  check("the dragged card follows the pointer",
+    dragCards["cpu"].style.store.transform === "translate(400px,0px)");
+  check("the insertion target highlights (mem would be displaced)",
+    dragBoard.dragTargetIndex() === 1 &&
+    dragCards["mem"].classList.contains("is-drop-target") &&
+    !dragCards["temp"].classList.contains("is-drop-target"));
+
+  // Release: the drop persists the new order through the write queue.
+  dragBoard.pointerUp();
+  await sleep(30);
+  check("drop persists the reordered monitor_order",
+    dragWrites.length === 1 &&
+    JSON.stringify(dragWrites[0].order) ===
+      JSON.stringify(["temp", "cpu", "mem", "net"]));
+  check("the drag visuals clean up after the drop",
+    dragBoard.dragPhase() === "idle" &&
+    !dragGrid.classList.contains("is-dragging") &&
+    !dragCards["cpu"].classList.contains("is-drag") &&
+    dragCards["cpu"].style.store.transform === "" &&
+    !dragCards["mem"].classList.contains("is-drop-target"));
+
+  // The click the browser fires after a drop belongs to the gesture and
+  // must not reach the hide button; the next click works as usual.
+  const memHide = hideButtonsOf(dragCards["mem"])[0];
+  memHide.dispatch("click");
+  await sleep(30);
+  check("the post-drop click is swallowed, nothing is hidden",
+    dragWrites.length === 1 && dragState.hidden.length === 0);
+  memHide.dispatch("click");
+  await sleep(30);
+  check("the following click hides the card as usual",
+    dragWrites.length === 2 &&
+    JSON.stringify(dragWrites[1].hidden) === JSON.stringify(["mem"]));
+
+  // pointercancel aborts a running drag without writing.
+  dragBoard.pointerDown("temp", 250, 50);
+  await sleep(60);
+  check("a further drag can start after cleanup",
+    dragBoard.dragPhase() === "dragging");
+  dragBoard.pointerCancel();
+  check("pointercancel aborts the drag and cleans up",
+    dragBoard.dragPhase() === "idle" &&
+    !dragCards["temp"].classList.contains("is-drag") &&
+    !dragGrid.classList.contains("is-dragging") &&
+    dragWrites.length === 2);
+
+  // Dropping a card where it already sits writes nothing.
+  const writesBefore = dragWrites.length;
+  dragBoard.pointerDown("cpu", 300, 50);
+  await sleep(60);
+  dragBoard.pointerMove(302, 51);
+  check("the drop target resolves to the card's own position",
+    dragBoard.dragPhase() === "dragging" &&
+    dragBoard.dragTargetIndex() === 1);
+  dragBoard.pointerUp();
+  await sleep(30);
+  check("a drop that changes nothing persists nothing",
+    dragWrites.length === writesBefore);
+
   // ---- accent control ------------------------------------------------------
   check("shade removes the requested fraction of every channel",
     mod.shadeTowardBlack("#ffffff", 0.18) === "#d1d1d1" &&

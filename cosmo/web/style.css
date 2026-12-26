@@ -170,6 +170,16 @@ label span { color: var(--dim); min-width: 90px; }
 }
 .monitor-grid.is-editing .mon-hide-btn { display: flex; }
 .mon-hide-btn:hover { background: var(--line); color: var(--ink); }
+/* Drag reordering (F8): while a card is being dragged the grid suppresses
+   text selection and lets pointer events pass through the cards, so clicks
+   cannot land on them mid-drag. The dragged card dims; the insertion target
+   is highlighted with a dashed accent outline. */
+.monitor-grid.is-dragging { user-select: none; }
+.monitor-grid.is-dragging .mon-card { pointer-events: none; }
+.mon-card.is-drag { opacity: .55; z-index: 3; }
+.mon-card.is-drop-target {
+  outline: 2px dashed var(--accent); outline-offset: 2px;
+}
 /* The explanation bar replaces the old panel: it appears only in edit
    mode and explains the drag / hide / drawer gestures. */
 .monitor-edit-hint {

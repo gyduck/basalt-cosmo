@@ -47,6 +47,11 @@ function createCardBoard(env) {
   var gridHost = env.gridHost || null;       // carries the is-editing class
   var conditionFor = env.conditionFor || null; // (id) -> bool, hardware gate
   var hardwareManaged = env.hardwareManaged || null; // (id) -> bool
+  var cardRect = env.cardRect || null;   // (id) -> {left,top,width,height} | null
+  var longPressMs = env.longPressMs != null
+    ? env.longPressMs : 350;             // hold time that starts a drag
+  var moveThreshold = env.moveThreshold != null
+    ? env.moveThreshold : 6;             // movement that cancels a pending drag
 
   // Edit-mode copy lives here so the dictionaries can pin every string.
   var LABEL_EDIT = "\u81ea\u5b9a\u4e49\u5361\u7247";   // 自定义卡片
@@ -167,6 +172,9 @@ function createCardBoard(env) {
     button.setAttribute("title", HIDE_TITLE);
     button.textContent = "\u00d7";                    // ×
     button.addEventListener("click", function () {
+      // A click that follows a drop belongs to the drag gesture, not to the
+      // hide button; it is swallowed exactly once.
+      if (drag.phase !== "idle" || justDropped) { justDropped = false; return; }
       setCardHidden(id, true);
     });
     card.appendChild(button);
@@ -212,6 +220,215 @@ function createCardBoard(env) {
     if (editOpen) renderHint();
   }
 
+  // ---- long-press drag reordering (F8) ------------------------------------
+  // Pointer-event state machine, edit mode only: a press starts a pending
+  // drag; moving past the threshold before the long-press fires cancels it
+  // (that gesture was a click or a scroll); holding past the threshold
+  // starts the drag -- the card follows the pointer and the insertion
+  // target highlights; micro-moves after the long-press keep the drag
+  // alive; releasing drops the card at the insertion target and persists
+  // monitor_order through the serialised write queue.
+  var drag = { phase: "idle", id: null, startX: 0, startY: 0,
+               x: 0, y: 0, timer: null, targetIndex: -1 };
+  var justDropped = false;   // swallow the click the browser fires after a drop
+
+  function rectOf(id) {
+    if (cardRect) return cardRect(id) || null;
+    var el = cardElement(id);
+    if (el && el.getBoundingClientRect) return el.getBoundingClientRect();
+    return null;
+  }
+
+  // Pure insertion-index rule: walk the order (minus the dragged card); a
+  // pointer above a card's row inserts before it, a pointer inside a row
+  // inserts before or after depending on the card's horizontal midline, and
+  // a pointer below every row drops at the end. Zero-sized rects (hidden
+  // cards) are skipped.
+  function insertionIndex(order, id, x, y, rectLookup) {
+    var seq = [];
+    for (var i = 0; i < order.length; i++) {
+      if (order[i] !== id) seq.push(order[i]);
+    }
+    var index = seq.length;
+    for (var j = 0; j < seq.length; j++) {
+      var rect = rectLookup(seq[j]);
+      if (!rect || (rect.width <= 0 && rect.height <= 0)) continue;
+      var top = rect.top;
+      var bottom = rect.top + rect.height;
+      if (y < top) { index = j; break; }
+      if (y <= bottom) {
+        index = (x < rect.left + rect.width / 2) ? j : j + 1;
+        break;
+      }
+      index = j + 1;
+    }
+    return index;
+  }
+
+  // Pure drop rule: remove the card from the order, then reinsert it at the
+  // (clamped) insertion index.
+  function dropOrder(order, id, insertAt) {
+    var next = [];
+    for (var i = 0; i < order.length; i++) {
+      if (order[i] !== id) next.push(order[i]);
+    }
+    var at = Math.max(0, Math.min(next.length, insertAt));
+    next.splice(at, 0, id);
+    return next;
+  }
+
+  function setDragClass(id, name, on) {
+    var el = cardElement(id);
+    if (el && el.classList) el.classList.toggle(name, !!on);
+  }
+
+  function clearDropHighlight() {
+    var order = effectiveOrder();
+    for (var i = 0; i < order.length; i++) {
+      setDragClass(order[i], "is-drop-target", false);
+    }
+  }
+
+  function updateDropTarget() {
+    var order = effectiveOrder();
+    var index = insertionIndex(order, drag.id, drag.x, drag.y, rectOf);
+    drag.targetIndex = index;
+    clearDropHighlight();
+    // Highlight the card the dropped card would precede; dropping at the
+    // end highlights the last card instead.
+    var seq = [];
+    for (var i = 0; i < order.length; i++) {
+      if (order[i] !== drag.id) seq.push(order[i]);
+    }
+    var host = index < seq.length ? seq[index] : seq[seq.length - 1];
+    if (host) setDragClass(host, "is-drop-target", true);
+  }
+
+  function startDrag() {
+    drag.phase = "dragging";
+    if (gridHost && gridHost.classList) gridHost.classList.add("is-dragging");
+    setDragClass(drag.id, "is-drag", true);
+    moveDraggedCard(drag.x, drag.y);
+    updateDropTarget();
+  }
+
+  function moveDraggedCard(x, y) {
+    var el = cardElement(drag.id);
+    if (!el || !el.style) return;
+    var dx = x - drag.startX;
+    var dy = y - drag.startY;
+    el.style.transform = "translate(" + dx + "px," + dy + "px)";
+  }
+
+  function endDragVisuals() {
+    if (gridHost && gridHost.classList) {
+      gridHost.classList.toggle("is-dragging", false);
+    }
+    if (drag.id) {
+      setDragClass(drag.id, "is-drag", false);
+      var el = cardElement(drag.id);
+      if (el && el.style) el.style.transform = "";
+    }
+    clearDropHighlight();
+  }
+
+  function pointerDown(id, x, y) {
+    // Drag reordering belongs to edit mode; outside it the cards are pure
+    // readouts and pointer gestures pass through.
+    justDropped = false;
+    if (!editOpen || drag.phase !== "idle") return;
+    drag.phase = "pending";
+    drag.id = id;
+    drag.startX = x; drag.startY = y;
+    drag.x = x; drag.y = y;
+    drag.timer = setTimeout(function () {
+      if (drag.phase === "pending") startDrag();
+    }, longPressMs);
+  }
+
+  function pointerMove(x, y) {
+    if (drag.phase === "idle") return;
+    drag.x = x; drag.y = y;
+    if (drag.phase === "pending") {
+      var dist = Math.abs(x - drag.startX) + Math.abs(y - drag.startY);
+      if (dist > moveThreshold) {
+        // Moved past the threshold before the long-press fired: the gesture
+        // was a click or a scroll, not a drag.
+        cancelDrag();
+      }
+      return;
+    }
+    if (drag.phase === "dragging") {
+      // Micro-moves after the long-press keep the drag alive.
+      moveDraggedCard(x, y);
+      updateDropTarget();
+    }
+  }
+
+  function pointerUp() {
+    if (drag.phase === "dragging") drop();
+    else cancelDrag();
+  }
+
+  function pointerCancel() {
+    cancelDrag();
+  }
+
+  function cancelDrag() {
+    if (drag.timer) { clearTimeout(drag.timer); drag.timer = null; }
+    if (drag.phase === "dragging") endDragVisuals();
+    drag.phase = "idle";
+    drag.id = null;
+    drag.targetIndex = -1;
+  }
+
+  function drop() {
+    if (drag.timer) { clearTimeout(drag.timer); drag.timer = null; }
+    var id = drag.id;
+    var index = drag.targetIndex;
+    var order = effectiveOrder();
+    var next = dropOrder(order, id, index);
+    endDragVisuals();
+    drag.phase = "idle";
+    drag.id = null;
+    drag.targetIndex = -1;
+    justDropped = true;
+    if (next.join("\u0000") === order.join("\u0000")) {
+      paint();                            // dropped where it started
+      return;
+    }
+    commit(function (currentOrder, hidden) {
+      return { order: dropOrder(currentOrder, id, index), hidden: hidden };
+    });
+  }
+
+  function bindDragInput() {
+    for (var i = 0; i < cardIds.length; i++) {
+      (function (id) {
+        var el = cardElement(id);
+        if (!el || !el.addEventListener) return;
+        el.addEventListener("pointerdown", function (event) {
+          // Suppressing the default keeps a long press from starting a text
+          // selection on the card.
+          if (event && event.preventDefault) event.preventDefault();
+          pointerDown(id, (event && event.clientX) || 0,
+                       (event && event.clientY) || 0);
+        });
+      })(cardIds[i]);
+    }
+    // Move/up/cancel live on the document so a drag keeps tracking even
+    // when the pointer leaves the card or the grid.
+    var host = (doc && doc.addEventListener) ? doc
+             : (gridHost && gridHost.addEventListener) ? gridHost : null;
+    if (!host) return;
+    host.addEventListener("pointermove", function (event) {
+      pointerMove((event && event.clientX) || 0,
+                  (event && event.clientY) || 0);
+    });
+    host.addEventListener("pointerup", function () { pointerUp(); });
+    host.addEventListener("pointercancel", function () { pointerCancel(); });
+  }
+
   function bindToggle() {
     if (!toggleButton) return;
     toggleButton.addEventListener("click", function () {
@@ -222,10 +439,12 @@ function createCardBoard(env) {
   var activated = false;
   function activate() {
     // Idempotent: the page calls this again when persisted settings arrive;
-    // only the first call wires the toggle, later calls just repaint.
+    // only the first call wires the toggle and the drag input, later calls
+    // just repaint.
     if (activated) { paint(); return; }
     activated = true;
     bindToggle();
+    bindDragInput();
     paint();
   }
 
@@ -241,8 +460,18 @@ function createCardBoard(env) {
     setCardHidden: setCardHidden,
     setEditOpen: setEditOpen,
     bindToggle: bindToggle,
+    bindDragInput: bindDragInput,
     activate: activate,
     isEditOpen: function () { return editOpen; },
+    // Drag state machine (the Node harness drives these directly).
+    pointerDown: pointerDown,
+    pointerMove: pointerMove,
+    pointerUp: pointerUp,
+    pointerCancel: pointerCancel,
+    dragPhase: function () { return drag.phase; },
+    dragTargetIndex: function () { return drag.targetIndex; },
+    insertionIndex: insertionIndex,
+    dropOrder: dropOrder,
   };
 }
 
