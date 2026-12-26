@@ -28,6 +28,8 @@ WEB_DIR = os.path.join(os.path.dirname(os.path.dirname(
 # locale identifiers are standard tags, not prose.
 WHITELIST = {"Basalt Cosmo", "auto", "light", "dark", "zh-CN", "zh-TW",
              "en", "ja", "\u2014", "\u00b0C", "\u00b0F", "%", "MB/s", "W", "",
+             # model source identifiers are technical tags, not prose
+             "huggingface", "modelscope",
              "Basalt Cosmo \u2014 MIT License \u2014 行为参考 Hjialiang/basalt-launcher(Apache-2.0),实现独立编写"}
 
 
@@ -70,12 +72,19 @@ class DictionaryTests(unittest.TestCase):
             self.assertFalse(missing,
                              "%s missing translations for: %s" % (locale, missing))
 
-    def test_seven_pages_present(self):
+    def test_pages_present_after_the_f9_merge(self):
+        # The F9 merge replaced the engine/model management pair with one
+        # page; the old section ids are gone and the navigation carries a
+        # single entry pointing at the merged page.
         with open(os.path.join(WEB_DIR, "index.html"), encoding="utf-8") as fh:
             html = fh.read()
-        for page in ("overview", "engines", "models", "run", "chat",
+        for page in ("overview", "manage", "run", "chat",
                      "monitor", "settings"):
             self.assertIn('id="page-%s"' % page, html)
+        self.assertNotIn('id="page-engines"', html)
+        self.assertNotIn('id="page-models"', html)
+        self.assertEqual(html.count('data-page="manage"'), 1)
+        self.assertIn('href="#/manage"', html)
 
 
 class SystemLocaleTests(unittest.TestCase):

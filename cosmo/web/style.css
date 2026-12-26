@@ -229,6 +229,31 @@ footer#about {
   color: var(--dim); font-size: 12px; text-align: center;
 }
 
+/* Merged management page rows (F9): version/package/tool rows carry
+   status badges, a muted path·size meta line and row-level actions. */
+.manage-current {
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+  padding: 8px 10px; margin: 8px 0;
+}
+.manage-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 6px; border-bottom: 1px solid var(--line);
+}
+.manage-row.is-current {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.manage-row-label { font-weight: 600; }
+.manage-badge {
+  border: 1px solid var(--accent); color: var(--accent);
+  border-radius: 999px; padding: 0 8px; font-size: 11px;
+}
+.manage-env { color: var(--dim); font-size: 12px; }
+.manage-row-meta {
+  flex-basis: 100%; color: var(--dim); font-size: 11px;
+  word-break: break-all;
+}
+.manage-row-actions { display: flex; gap: 6px; margin-left: auto; }
+
 /* Overview selection rows (F9): the installed-item rows of the choose-
    engine / choose model controls; the current item is highlighted. */
 .select-row {

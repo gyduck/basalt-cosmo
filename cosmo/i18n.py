@@ -76,6 +76,16 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "选择引擎": "選擇引擎", "选择模型": "選擇模型", "当前": "當前",
         "引擎正在运行，切换版本需先停止。停止引擎并切换？":
             "引擎正在運行，切換版本需先停止。停止引擎並切換？",
+        # --- F9: merged engine-and-model management page (spec section 3) ----
+        "引擎与模型": "引擎與模型", "引擎与模型管理": "引擎與模型管理",
+        "更新源": "更新來源", "zip 路径": "zip 路徑", "目录路径": "目錄路徑",
+        "仓库 ID": "倉庫 ID", "文件名": "文件名", "外部工具": "外部工具",
+        "工具 ID": "工具 ID", "预设": "預設", "挂载器": "掛載器",
+        "配置": "配置", "最新": "最新", "环境正常": "環境正常",
+        "环境缺失": "環境缺失", "路径": "路徑", "大小": "大小",
+        "下载中": "下載中", "下载完成": "下載完成", "已取消": "已取消",
+        "进度": "進度", "符合资格": "符合資格", "不符合资格": "不符合資格",
+        "当前引擎": "當前引擎", "暂无工具": "尚無工具",
     },
     "en": {
         "总览": "Overview", "引擎管理": "Engine Management",
@@ -146,6 +156,19 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "当前": "Current",
         "引擎正在运行，切换版本需先停止。停止引擎并切换？":
             "The engine is running; switching versions requires stopping it first. Stop the engine and switch?",
+        # --- F9: merged engine-and-model management page (spec section 3) ----
+        "引擎与模型": "Engines & Models",
+        "引擎与模型管理": "Engine & Model Management",
+        "更新源": "Update source", "zip 路径": "zip path",
+        "目录路径": "Folder path", "仓库 ID": "Repository ID",
+        "文件名": "File name", "外部工具": "External tools",
+        "工具 ID": "Tool ID", "预设": "Preset", "挂载器": "Harness",
+        "配置": "Configure", "最新": "Latest", "环境正常": "Environment ok",
+        "环境缺失": "Environment missing", "路径": "Path", "大小": "Size",
+        "下载中": "Downloading", "下载完成": "Download complete",
+        "已取消": "Cancelled", "进度": "Progress",
+        "符合资格": "Eligible", "不符合资格": "Not eligible",
+        "当前引擎": "Current engine", "暂无工具": "No tools yet",
     },
     "ja": {
         "总览": "概要", "引擎管理": "エンジン管理", "模型管理": "モデル管理",
@@ -214,6 +237,19 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "当前": "現在",
         "引擎正在运行，切换版本需先停止。停止引擎并切换？":
             "エンジンは実行中です。バージョンの切り替えにはまず停止が必要です。エンジンを停止して切り替えますか？",
+        # --- F9: merged engine-and-model management page (spec section 3) ----
+        "引擎与模型": "エンジンとモデル",
+        "引擎与模型管理": "エンジンとモデル管理",
+        "更新源": "更新ソース", "zip 路径": "zip パス",
+        "目录路径": "フォルダのパス", "仓库 ID": "リポジトリ ID",
+        "文件名": "ファイル名", "外部工具": "外部ツール",
+        "工具 ID": "ツール ID", "预设": "プリセット", "挂载器": "ハーネス",
+        "配置": "構成", "最新": "最新", "环境正常": "環境正常",
+        "环境缺失": "環境欠落", "路径": "パス", "大小": "サイズ",
+        "下载中": "ダウンロード中", "下载完成": "ダウンロード完了",
+        "已取消": "キャンセル済み", "进度": "進捗",
+        "符合资格": "資格あり", "不符合资格": "資格なし",
+        "当前引擎": "現行エンジン", "暂无工具": "ツールなし",
     },
 }
 

@@ -3,8 +3,10 @@
 (function () {
   "use strict";
 
-  var PAGES = ["overview", "engines", "models", "run", "chat", "monitor",
-    "settings"];
+  var PAGES = ["overview", "manage", "run", "chat", "monitor", "settings"];
+  // Legacy hashes of the pre-merge pages map onto the merged management
+  // page (spec section 3); the address bar is normalised to the new hash.
+  var LEGACY_PAGES = { engines: "manage", models: "manage" };
   var pollTimer = null;
   // Latest settings snapshot, kept in step by every route that reads or
   // writes them; the customization controllers read their state from here.
@@ -31,19 +33,30 @@
     for (var j = 0; j < links.length; j++) {
       links[j].classList.toggle("active", links[j].getAttribute("data-page") === name);
     }
-    if (name === "engines") refreshEngines();
-    if (name === "models") refreshModels();
     if (name === "overview") refreshOverviewSelects();
+    if (name === "manage") refreshManage();
     if (name === "run") refreshRunPage();
     if (name === "monitor") pollMonitor();
   }
 
   function currentPage() {
     var hash = (location.hash || "").replace(/^#\/?/, "");
-    return PAGES.indexOf(hash) >= 0 ? hash : "overview";
+    if (PAGES.indexOf(hash) >= 0) return hash;
+    if (LEGACY_PAGES[hash]) return LEGACY_PAGES[hash];
+    return "overview";
   }
 
-  window.addEventListener("hashchange", function () { showPage(currentPage()); });
+  function normalizeHash() {
+    var hash = (location.hash || "").replace(/^#\/?/, "");
+    if (LEGACY_PAGES[hash] && window.history && window.history.replaceState) {
+      window.history.replaceState(null, "", "#/" + LEGACY_PAGES[hash]);
+    }
+  }
+
+  window.addEventListener("hashchange", function () {
+    normalizeHash();
+    showPage(currentPage());
+  });
 
   // --------------------------------------------------------------- http
   function api(method, path, body) {
@@ -210,98 +223,366 @@
     }).catch(function () { /* console survives a missed poll */ });
   }
 
-  // ------------------------------------------------------------- engines
+  // ------------------------------------------ merged engine-and-model page
+  // Spec section 3 (2026-12-26 user decision): one navigation entry carries
+  // both management sections -- the engine section (version list, current
+  // engine card, update check, download with mirror choice / progress /
+  // cancel, local zip install, removal, set-as-current, per-version
+  // environment repair) and the model section (package list, import,
+  // set-as-current, source switch, external tool configuration, direct
+  // download). Every feature of the former two pages migrates here; the
+  // legacy #engines/#models hashes map onto this page (LEGACY_PAGES).
+  function refreshManage() {
+    refreshEngines();
+    refreshModels();
+    refreshTools();
+  }
+
+  function actionMessage(elementId, message) {
+    var host = $(elementId);
+    if (!host) return;
+    host.textContent = "";
+    var span = document.createElement("span");
+    // Backend messages are data (paths, versions), not interface copy.
+    span.setAttribute("data-no-translate", "");
+    span.textContent = message || "";
+    host.appendChild(span);
+  }
+
+  function manageBadge(text) {
+    var badge = document.createElement("span");
+    badge.className = "manage-badge";
+    badge.textContent = text;
+    return badge;
+  }
+
+  function sizeLabel(bytes) {
+    return bytes == null ? "—" : (bytes / 1073741824).toFixed(1) + " GiB";
+  }
+
   function refreshEngines() {
     api("GET", "/api/engines").then(function (view) {
       var current = $("eng-current");
-      current.textContent = view.current || "未安装引擎";
-      var list = $("eng-list");
-      list.textContent = "";
-      var versions = view.versions || [];
-      if (!versions.length) {
-        var empty = document.createElement("li");
-        empty.textContent = "未安装引擎";
-        list.appendChild(empty);
-        return;
+      if (current) {
+        current.textContent = "";
+        current.appendChild(makeSpan("当前引擎"));
+        var value = document.createElement("span");
+        value.setAttribute("data-no-translate", "");
+        value.textContent = ": " + (view.current || "未安装引擎");
+        current.appendChild(value);
       }
-      for (var i = 0; i < versions.length; i++) {
-        (function (item) {
-          var row = document.createElement("li");
-          var label = document.createElement("span");
-          label.textContent = (item.version || "?") + (item.active ? " *" : "");
-          var reveal = document.createElement("button");
-          reveal.type = "button";
-          reveal.textContent = "打开目录";
-          reveal.addEventListener("click", function () {
-            api("POST", "/api/engines/reveal", { path: item.path });
+      fillMirrorSelect(view);
+      renderEngineVersions(view.versions || []);
+      renderEngineDownload(view.download);
+    }).catch(function () { /* ignore */ });
+  }
+
+  function fillMirrorSelect(view) {
+    var select = $("eng-mirror");
+    if (!select) return;
+    var sources = view.sources || [];
+    select.textContent = "";
+    for (var i = 0; i < sources.length; i++) {
+      var option = document.createElement("option");
+      option.value = sources[i].id;
+      option.textContent = sources[i].label;
+      if (sources[i].active) option.selected = true;
+      select.appendChild(option);
+    }
+  }
+
+  function renderEngineVersions(versions) {
+    var list = $("eng-list");
+    if (!list) return;
+    list.textContent = "";
+    if (!versions.length) {
+      var empty = document.createElement("li");
+      empty.textContent = "未安装引擎";
+      list.appendChild(empty);
+      return;
+    }
+    for (var i = 0; i < versions.length; i++) {
+      (function (item) {
+        var row = document.createElement("li");
+        row.className = "manage-row" + (item.active ? " is-current" : "");
+        var label = document.createElement("span");
+        label.className = "manage-row-label";
+        label.setAttribute("data-no-translate", "");
+        label.textContent = item.version ||
+          String(item.path || "").split(/[\\/]/).filter(Boolean).pop() || "?";
+        row.appendChild(label);
+        if (item.active) row.appendChild(manageBadge("当前"));
+        if (item.newest) row.appendChild(manageBadge("最新"));
+        var env = document.createElement("span");
+        env.className = "manage-env";
+        if (item.environment_ok) {
+          env.appendChild(makeSpan("环境正常"));
+        } else {
+          env.appendChild(makeSpan("环境缺失"));
+          var reason = document.createElement("span");
+          reason.setAttribute("data-no-translate", "");
+          reason.textContent = ": " + (item.environment_reason || "");
+          env.appendChild(reason);
+        }
+        row.appendChild(env);
+        var meta = document.createElement("div");
+        meta.className = "manage-row-meta";
+        meta.setAttribute("data-no-translate", "");
+        meta.textContent = (item.path || "—") + " · "
+          + sizeLabel(item.size_bytes);
+        row.appendChild(meta);
+        var actions = document.createElement("span");
+        actions.className = "manage-row-actions";
+        actions.appendChild(makeRowButton("打开目录", function () {
+          api("POST", "/api/engines/reveal", { path: item.path });
+        }));
+        if (!item.active) {
+          // Set-as-current on the merged page follows the same conflict
+          // contract as the overview selection: confirm, stop, activate.
+          actions.appendChild(makeRowButton("设为当前", function () {
+            activateEngineVersion(item.path, "manage-engine-state");
+          }));
+        }
+        actions.appendChild(makeRowButton("修复环境", function () {
+          api("POST", "/api/engines/repair", { path: item.path })
+            .then(function (result) {
+              actionMessage("manage-engine-state", result && result.message);
+              refreshEngines();
+            });
+        }));
+        actions.appendChild(makeRowButton("删除", function () {
+          api("POST", "/api/engines/remove", { path: item.path,
+            delete_files: false }).then(function () {
+            refreshEngines();
           });
-          var activate = document.createElement("button");
-          activate.type = "button";
-          activate.textContent = "设为当前";
-          activate.addEventListener("click", function () {
-            api("POST", "/api/engines/activate", { path: item.path });
-          });
-          var remove = document.createElement("button");
-          remove.type = "button";
-          remove.textContent = "删除";
-          remove.addEventListener("click", function () {
-            api("POST", "/api/engines/remove", { path: item.path,
-              delete_files: false });
-          });
-          row.appendChild(label);
-          row.appendChild(reveal);
-          row.appendChild(activate);
-          row.appendChild(remove);
-          list.appendChild(row);
-        })(versions[i]);
+        }));
+        row.appendChild(actions);
+        list.appendChild(row);
+      })(versions[i]);
+    }
+  }
+
+  // ------------------------------------------------- download progress
+  var DOWNLOAD_STATE_WORDS = { downloading: "下载中", done: "下载完成",
+    cancelled: "已取消", error: "错误" };
+
+  function downloadProgressParts(job) {
+    var parts = [[DOWNLOAD_STATE_WORDS[job.state] || job.state, false]];
+    if (job.state === "downloading" && job.total) {
+      parts.push([": " + (job.received / 1048576).toFixed(1) + " / "
+        + (job.total / 1048576).toFixed(1) + " MiB", true]);
+    } else if (job.message) {
+      parts.push([": " + job.message, true]);
+    }
+    return parts;
+  }
+
+  var downloadPollTimer = null;
+
+  function scheduleDownloadPoll() {
+    if (downloadPollTimer) return;
+    downloadPollTimer = setTimeout(function () {
+      downloadPollTimer = null;
+      pollDownloads();
+    }, 1500);
+  }
+
+  function renderEngineDownload(job) {
+    var host = $("eng-download-progress");
+    if (!host) return;
+    host.textContent = "";
+    if (!job || job.state === "none") return;
+    setSegments(host, downloadProgressParts(job));
+    if (job.state === "downloading") scheduleDownloadPoll();
+  }
+
+  function renderModelDownload(job) {
+    var host = $("model-dl-progress");
+    if (!host) return;
+    host.textContent = "";
+    if (!job || job.state === "none") return;
+    setSegments(host, downloadProgressParts(job));
+    if (job.state === "downloading") scheduleDownloadPoll();
+  }
+
+  function pollDownloads() {
+    api("POST", "/api/engines/download/status").then(function (job) {
+      if (job && job.state === "downloading") {
+        renderEngineDownload(job);
+      } else {
+        refreshEngines();
+      }
+    }).catch(function () { /* ignore */ });
+    api("POST", "/api/models/download/status").then(function (job) {
+      if (job && job.state === "downloading") {
+        renderModelDownload(job);
+      } else {
+        refreshModels();
       }
     }).catch(function () { /* ignore */ });
   }
 
-  function wireEngines() {
+  function wireManage() {
     $("eng-check").addEventListener("click", function () {
-      api("POST", "/api/engines/check").then(refreshEngines);
+      api("POST", "/api/engines/check").then(function (result) {
+        actionMessage("manage-engine-state",
+          result && (result.error || result.source || ""));
+        refreshEngines();
+      });
     });
     $("eng-download").addEventListener("click", function () {
-      api("POST", "/api/engines/download").then(refreshEngines);
+      api("POST", "/api/engines/download").then(function (result) {
+        actionMessage("manage-engine-state", result && result.message);
+        refreshEngines();
+        scheduleDownloadPoll();
+      });
+    });
+    $("eng-download-cancel").addEventListener("click", function () {
+      api("POST", "/api/engines/download/cancel")
+        .then(function () { scheduleDownloadPoll(); });
     });
     $("eng-import").addEventListener("click", function () {
       api("POST", "/api/engines/import", { zip: $("eng-import-path").value })
-        .then(refreshEngines);
+        .then(function (result) {
+          actionMessage("manage-engine-state", result && result.message);
+          refreshEngines();
+        });
+    });
+    var mirrorSelect = $("eng-mirror");
+    if (mirrorSelect) mirrorSelect.addEventListener("change", function () {
+      api("POST", "/api/settings", { engine_mirror: mirrorSelect.value })
+        .then(function (result) {
+          if (result && result.settings) currentSettings = result.settings;
+          refreshEngines();
+        });
+    });
+    $("model-import").addEventListener("click", function () {
+      api("POST", "/api/models/import",
+           { path: $("model-import-path").value })
+        .then(function (result) {
+          actionMessage("manage-model-state", result && result.message);
+          refreshModels();
+        });
+    });
+    var sourceSelect = $("model-source");
+    if (sourceSelect) sourceSelect.addEventListener("change", function () {
+      api("POST", "/api/settings", { model_source: sourceSelect.value })
+        .then(function (result) {
+          if (result && result.settings) currentSettings = result.settings;
+          refreshModels();
+        });
+    });
+    $("model-dl-start").addEventListener("click", function () {
+      api("POST", "/api/models/download", {
+        repo: $("model-dl-repo").value.trim(),
+        filename: $("model-dl-file").value.trim(),
+      }).then(function (result) {
+        actionMessage("manage-model-state", result && result.message);
+        refreshModels();
+        scheduleDownloadPoll();
+      });
+    });
+    $("model-dl-cancel").addEventListener("click", function () {
+      api("POST", "/api/models/download/cancel")
+        .then(function () { scheduleDownloadPoll(); });
+    });
+    $("tool-configure").addEventListener("click", function () {
+      api("POST", "/api/tools/configure", {
+        id: $("tool-id").value.trim(),
+        path: $("tool-path").value.trim(),
+        preset: $("tool-preset").value.trim(),
+        harness: $("tool-harness").value.trim(),
+      }).then(function (result) {
+        actionMessage("manage-model-state", result && result.message);
+        refreshTools();
+      });
     });
   }
 
   // ---------------------------------------------------------------- models
   function refreshModels() {
     api("GET", "/api/models").then(function (view) {
-      var list = $("model-list");
-      if (!list) return;
-      list.textContent = "";
-      var packages = view.packages || [];
-      if (!packages.length) {
-        var empty = document.createElement("li");
-        empty.textContent = "暂无模型";
-        list.appendChild(empty);
-        return;
+      renderModelList(view.packages || []);
+      var sourceSelect = $("model-source");
+      if (sourceSelect && document.activeElement !== sourceSelect) {
+        sourceSelect.value = view.source || "huggingface";
       }
-      for (var i = 0; i < packages.length; i++) {
-        (function (item) {
-          var row = document.createElement("li");
-          var label = document.createElement("span");
-          label.textContent = item.name + (item.current ? " *" : "");
-          var pick = document.createElement("button");
-          pick.type = "button";
-          pick.textContent = "设为当前";
-          pick.addEventListener("click", function () {
-            api("POST", "/api/models/pick", { path: item.path })
-              .then(refreshModels);
-          });
-          row.appendChild(label);
-          row.appendChild(pick);
-          list.appendChild(row);
-        })(packages[i]);
-      }
+      renderModelDownload(view.download);
     }).catch(function () { /* ignore */ });
+  }
+
+  function renderModelList(packages) {
+    var list = $("model-list");
+    if (!list) return;
+    list.textContent = "";
+    if (!packages.length) {
+      var empty = document.createElement("li");
+      empty.textContent = "暂无模型";
+      list.appendChild(empty);
+      return;
+    }
+    for (var i = 0; i < packages.length; i++) {
+      (function (item) {
+        var row = document.createElement("li");
+        row.className = "manage-row" + (item.current ? " is-current" : "");
+        var label = document.createElement("span");
+        label.className = "manage-row-label";
+        label.setAttribute("data-no-translate", "");
+        label.textContent = item.name;
+        row.appendChild(label);
+        if (item.current) {
+          row.appendChild(manageBadge("当前"));
+        } else {
+          row.appendChild(makeRowButton("设为当前", function () {
+            api("POST", "/api/models/pick", { path: item.path })
+              .then(function (result) {
+                actionMessage("manage-model-state", result && result.message);
+                refreshModels();
+                pollState();
+              });
+          }));
+        }
+        list.appendChild(row);
+      })(packages[i]);
+    }
+  }
+
+  // ------------------------------------------------------ external tools
+  function refreshTools() {
+    api("GET", "/api/tools").then(function (view) {
+      renderToolsList(view.tools || []);
+    }).catch(function () { /* ignore */ });
+  }
+
+  function renderToolsList(tools) {
+    var list = $("tools-list");
+    if (!list) return;
+    list.textContent = "";
+    if (!tools.length) {
+      var empty = document.createElement("li");
+      empty.textContent = "暂无工具";
+      list.appendChild(empty);
+      return;
+    }
+    for (var i = 0; i < tools.length; i++) {
+      (function (item) {
+        var row = document.createElement("li");
+        row.className = "manage-row";
+        var label = document.createElement("span");
+        label.className = "manage-row-label";
+        label.setAttribute("data-no-translate", "");
+        label.textContent = item.id || "?";
+        row.appendChild(label);
+        row.appendChild(manageBadge(item.eligible ? "符合资格" : "不符合资格"));
+        var meta = document.createElement("div");
+        meta.className = "manage-row-meta";
+        meta.setAttribute("data-no-translate", "");
+        meta.textContent = (item.path || "—")
+          + (item.reason ? " · " + item.reason : "");
+        row.appendChild(meta);
+        list.appendChild(row);
+      })(tools[i]);
+    }
   }
 
   // ------------------------------------------------------------- monitor
@@ -1304,7 +1585,7 @@
       }
       if (cardBoard) cardBoard.activate();
     });
-    wireEngines();
+    wireManage();
     wireLifecycle();
     wireRunPage();
     wireChat();
@@ -1333,6 +1614,15 @@
     fillEngineSelect: fillEngineSelect,
     fillModelSelect: fillModelSelect,
     activateEngineVersion: activateEngineVersion,
+    currentPage: currentPage,
+    refreshManage: refreshManage,
+    renderEngineVersions: renderEngineVersions,
+    renderModelList: renderModelList,
+    renderToolsList: renderToolsList,
+    fillMirrorSelect: fillMirrorSelect,
+    renderEngineDownload: renderEngineDownload,
+    renderModelDownload: renderModelDownload,
+    downloadProgressParts: downloadProgressParts,
     setLastChatStats: function (stats) { lastChatStats = stats; },
     cardConditionFor: batteryCondition,
     batteryConditionMet: function () { return batteryConditionMet; },

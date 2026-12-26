@@ -428,6 +428,91 @@ function baseSnapshot(overrides) {
     modelSelectHost.children[0].className.indexOf("is-current") >= 0 &&
     modelSelectHost.children[1].className.indexOf("is-current") < 0);
 
+  // ---- F9-2: merged engine-and-model management page ----------------------
+  // One navigation entry carries both sections; every feature of the former
+  // pair migrates here (status badges, path·size meta, the full action set,
+  // the mirror select, the tool eligibility list, download progress copy)
+  // and the legacy hashes map onto the merged page.
+  check("the merged management page ships with both sections",
+    !!elementsById["page-manage"] &&
+    !!elementsById["manage-engine"] && !!elementsById["manage-models"]);
+  function allButtons(el, out) {
+    out = out || [];
+    var kids = el.children || [];
+    for (var bi = 0; bi < kids.length; bi++) {
+      if (kids[bi].tagName === "BUTTON") out.push(kids[bi].textContent);
+      allButtons(kids[bi], out);
+    }
+    return out;
+  }
+  api.renderEngineVersions([
+    { path: "G:/engines/1.0.0", version: "1.0.0", active: false,
+      newest: true, environment_ok: true, environment_reason: null,
+      size_bytes: 2147483648 },
+    { path: "G:/engines/9.9.9", version: "9.9.9", active: true,
+      newest: false, environment_ok: false,
+      environment_reason: "no interpreter for engine.py",
+      size_bytes: 1073741824 },
+  ]);
+  var manageEngList = elementsById["eng-list"];
+  check("the engine section lists versions with status badges and meta",
+    manageEngList.children.length === 2 &&
+    textOf(manageEngList.children[0]).indexOf("最新") >= 0 &&
+    textOf(manageEngList.children[0]).indexOf("2.0 GiB") >= 0 &&
+    textOf(manageEngList.children[1]).indexOf("当前") >= 0 &&
+    textOf(manageEngList.children[1]).indexOf("环境缺失") >= 0 &&
+    textOf(manageEngList.children[1]).indexOf("no interpreter") >= 0);
+  var manageRowButtons = allButtons(manageEngList.children[0]);
+  check("engine rows carry the migrated action set",
+    manageRowButtons.indexOf("打开目录") >= 0 &&
+    manageRowButtons.indexOf("设为当前") >= 0 &&
+    manageRowButtons.indexOf("修复环境") >= 0 &&
+    manageRowButtons.indexOf("删除") >= 0);
+  check("the active row omits the redundant set-as-current",
+    allButtons(manageEngList.children[1]).indexOf("设为当前") < 0);
+  api.renderModelList([
+    { name: "alpha-model", path: "m/alpha", current: true },
+    { name: "beta-model", path: "m/beta", current: false },
+  ]);
+  var manageModelList = elementsById["model-list"];
+  check("the model section badges the current package and offers pick",
+    textOf(manageModelList.children[0]).indexOf("当前") >= 0 &&
+    allButtons(manageModelList.children[1]).indexOf("设为当前") >= 0 &&
+    allButtons(manageModelList.children[0]).indexOf("设为当前") < 0);
+  api.fillMirrorSelect({
+    sources: [
+      { id: "cosmo", label: "Cosmo source", active: true },
+      { id: "configured", label: "my/repo", active: false },
+    ],
+  });
+  var mirrorSelectEl = elementsById["eng-mirror"];
+  check("the mirror select offers every source and marks the active one",
+    mirrorSelectEl.children.length === 2 &&
+    mirrorSelectEl.children[0].selected === true &&
+    mirrorSelectEl.children[1].selected !== true);
+  api.renderToolsList([
+    { id: "tool-a", path: "C:/tools/a", eligible: true, reason: null },
+    { id: "tool-b", path: "C:/tools/b", eligible: false,
+      reason: "path does not exist" },
+  ]);
+  var manageToolsList = elementsById["tools-list"];
+  check("the tool list shows eligibility badges and reasons",
+    textOf(manageToolsList.children[0]).indexOf("符合资格") >= 0 &&
+    textOf(manageToolsList.children[1]).indexOf("不符合资格") >= 0 &&
+    textOf(manageToolsList.children[1]).indexOf("path does not exist") >= 0);
+  api.renderEngineDownload({ state: "downloading", received: 5242880,
+                             total: 10485760, message: "" });
+  check("download progress carries the state word and the size pair",
+    textOf(elementsById["eng-download-progress"]).indexOf("下载中") >= 0 &&
+    textOf(elementsById["eng-download-progress"]).indexOf("5.0 / 10.0 MiB") >= 0);
+  global.location.hash = "#/engines";
+  check("the legacy engines hash maps onto the merged page",
+    api.currentPage() === "manage");
+  global.location.hash = "#/models";
+  check("the legacy models hash maps onto the merged page",
+    api.currentPage() === "manage");
+  global.location.hash = "";
+
   // Set-as-current on the engine selection follows the conflict contract:
   // while the engine runs, a confirmation appears first and acceptance
   // stops the engine before activating; declining leaves everything as is;

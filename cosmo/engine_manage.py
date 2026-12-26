@@ -177,10 +177,33 @@ class EngineManager:
             subprocess.Popen(["xdg-open", path])
 
     def active_source(self) -> dict:
+        """The update source in effect (spec section 3, download mirror).
+
+        A configured engine_repo outranks everything; otherwise the mirror
+        selected through the engine_mirror key picks a built-in candidate;
+        an empty or "direct" mirror falls back to the first candidate.
+        """
         repo = str(self.app.settings.get("engine_repo") or "").strip()
         if repo:
             return {"id": "configured", "label": repo, "repo": repo}
+        mirror = str(self.app.settings.get("engine_mirror") or "").strip()
+        if mirror and mirror != "direct":
+            for source in BUILTIN_SOURCES:
+                if source["id"] == mirror:
+                    return dict(source)
         return dict(BUILTIN_SOURCES[0])
+
+    def source_candidates(self) -> list:
+        """Every source the console may pick from, with the active flag."""
+        active_id = self.active_source().get("id")
+        candidates = [{"id": s["id"], "label": s["label"],
+                       "active": s["id"] == active_id}
+                      for s in BUILTIN_SOURCES]
+        repo = str(self.app.settings.get("engine_repo") or "").strip()
+        if repo:
+            candidates.append({"id": "configured", "label": repo,
+                               "active": active_id == "configured"})
+        return candidates
 
     def _fetch_latest(self) -> dict:
         """Query the active source; returns normalized update info."""
@@ -291,6 +314,7 @@ class EngineManager:
             "update": self.update_info,
             "download": self.download.snapshot() if self.download else None,
             "source": self.active_source(),
+            "sources": self.source_candidates(),
         }
 
     # ------------------------------------------------------------- downloads

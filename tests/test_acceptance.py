@@ -358,6 +358,8 @@ class PackageVerificationAcceptance(unittest.TestCase):
             whitelist = {"Basalt Cosmo", "auto", "light", "dark", "zh-CN",
                          "zh-TW", "en", "ja", "\u2014", "\u00b0C", "\u00b0F",
                          "%", "MB/s", "W",
+                         # model source identifiers are technical tags (F9)
+                         "huggingface", "modelscope",
                          "Basalt Cosmo \u2014 MIT License \u2014 行为参考 Hjialiang/basalt-launcher(Apache-2.0),实现独立编写"}
             for locale, table in TRANSLATIONS.items():
                 missing = {s for s in strings - whitelist if s not in table}

@@ -67,6 +67,11 @@ class CoreApi:
         service.route("GET", "/api/models", self.models_list)
         service.route("POST", "/api/models/pick", self.models_pick)
         service.route("POST", "/api/models/import", self.models_import)
+        service.route("POST", "/api/models/download", self.models_download)
+        service.route("POST", "/api/models/download/status",
+                      self.models_download_status)
+        service.route("POST", "/api/models/download/cancel",
+                      self.models_download_cancel)
         service.route("POST", "/api/chat", self.chat_complete)
         service.route("GET", "/api/hw", self.hw_sample)
         service.route("GET", "/api/logs", self.logs_tail)
@@ -197,6 +202,21 @@ class CoreApi:
         body = request.json()
         result = self.app.models.import_model(str(body.get("path", "")))
         return (200 if result.get("ok") else 404), result
+
+    # ------------------------------------------------- /api/models/download
+    def models_download(self, request):
+        """Direct download: repository ID + file name from the set source."""
+        body = request.json()
+        result = self.app.models.start_download(
+            str(body.get("repo", "")), str(body.get("filename", "")))
+        return (200 if result.get("ok") else 409), result
+
+    def models_download_status(self, request):
+        return 200, self.app.models.download_status()
+
+    def models_download_cancel(self, request):
+        result = self.app.models.cancel_download()
+        return (200 if result.get("ok") else 409), result
 
     # ------------------------------------------------------------- /api/chat
     def chat_complete(self, request):

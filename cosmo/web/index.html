@@ -11,8 +11,7 @@
   <span id="brand">Basalt Cosmo</span>
   <nav id="nav">
     <a href="#/overview" data-page="overview">总览</a>
-    <a href="#/engines" data-page="engines">引擎管理</a>
-    <a href="#/models" data-page="models">模型管理</a>
+    <a href="#/manage" data-page="manage">引擎与模型</a>
     <a href="#/run" data-page="run">运行</a>
     <a href="#/chat" data-page="chat">对话测试</a>
     <a href="#/monitor" data-page="monitor">监测</a>
@@ -68,21 +67,54 @@
     <pre id="overview-log" class="card log">—</pre>
   </section>
 
-  <section id="page-engines" class="page" hidden>
-    <h2>引擎管理</h2>
-    <div class="row">
-      <button id="eng-check" type="button">检查更新</button>
-      <button id="eng-download" type="button">下载</button>
-      <input id="eng-import-path" type="text" placeholder="导入">
-      <button id="eng-import" type="button">导入</button>
+  <section id="page-manage" class="page" hidden>
+    <h2>引擎与模型管理</h2>
+    <div class="card" id="manage-engine">
+      <h3>引擎</h3>
+      <div class="manage-current" id="eng-current">—</div>
+      <div class="row">
+        <label><span>更新源</span><select id="eng-mirror"></select></label>
+        <button id="eng-check" type="button">检查更新</button>
+        <button id="eng-download" type="button">下载</button>
+        <button id="eng-download-cancel" type="button">取消</button>
+      </div>
+      <p id="eng-download-progress" class="state-line"></p>
+      <div class="row">
+        <input id="eng-import-path" type="text" placeholder="zip 路径">
+        <button id="eng-import" type="button">导入</button>
+      </div>
+      <p id="manage-engine-state" class="state-line"></p>
+      <ul id="eng-list" class="list"></ul>
     </div>
-    <div class="card" id="eng-current">—</div>
-    <ul id="eng-list" class="list"></ul>
-  </section>
-
-  <section id="page-models" class="page" hidden>
-    <h2>模型管理</h2>
-    <ul id="model-list" class="list"></ul>
+    <div class="card" id="manage-models">
+      <h3>模型</h3>
+      <ul id="model-list" class="list"></ul>
+      <div class="row">
+        <input id="model-import-path" type="text" placeholder="目录路径">
+        <button id="model-import" type="button">导入</button>
+        <label><span>来源</span><select id="model-source">
+          <option value="huggingface">huggingface</option>
+          <option value="modelscope">modelscope</option>
+        </select></label>
+      </div>
+      <div class="row">
+        <input id="model-dl-repo" type="text" placeholder="仓库 ID">
+        <input id="model-dl-file" type="text" placeholder="文件名">
+        <button id="model-dl-start" type="button">下载</button>
+        <button id="model-dl-cancel" type="button">取消</button>
+      </div>
+      <p id="model-dl-progress" class="state-line"></p>
+      <h4>外部工具</h4>
+      <div class="row">
+        <input id="tool-id" type="text" placeholder="工具 ID">
+        <input id="tool-path" type="text" placeholder="路径">
+        <input id="tool-preset" type="text" placeholder="预设">
+        <input id="tool-harness" type="text" placeholder="挂载器">
+        <button id="tool-configure" type="button">配置</button>
+      </div>
+      <p id="manage-model-state" class="state-line"></p>
+      <ul id="tools-list" class="list"></ul>
+    </div>
   </section>
 
   <section id="page-run" class="page" hidden>
