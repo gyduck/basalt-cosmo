@@ -22,7 +22,7 @@
 |---|---|---|---|
 | F1 | §13 A7:GET/POST /api/web + 套接字重绑 | ✅ 完成 | tests/test_web_access.py 15 项通过(全量 144 项) |
 | F2 | 运行页/对话页功能化 | ✅ 完成 | tests/test_run_chat.py 10 项通过(全量 154 项) |
-| F3 | §13 A6:Win32 电池读取(可选扩展) | ⏳ 未开始 | — |
+| F3 | §13 A6:Win32 电池读取(可选扩展) | ✅ 完成 | tests/test_battery.py 4 项通过(全量 158 项) |
 | F4 | i18n 补强:观察器纯逻辑测试 + /i18n-data.js 一致性 | ⏳ 未开始 | — |
 
 ## 已完成设计决策(规格未明确处,自行定义并记录)
@@ -50,6 +50,7 @@
 21. **release 的 Windows 细节**:锁文件须先关读句柄再 os.remove(同进程持有句柄时删除报 WinError 32)。
 22. **F1(/api/web,§13 A7)落地细节**:GET /api/web 返回 {lan, token(掩码,规则同设计决策 5), port, urls};POST /api/web {enabled, token?} 校验后经 settings store 写 web_lan/web_token,由订阅监听器触发套接字重绑——web_lan 决定绑定地址(0.0.0.0 ↔ 启动地址),ui_port 决定端口,两个键各管一维;经 /api/settings 写同键同样触发重绑。替换套接字先创建后退役旧套接字,绑定失败保留现服务并把错误记在 app.rebind_error(仅随 POST /api/web 响应外显)。web_lan=True 在下次启动时即生效。__main__ 改为停靠在 app.wait_until_stopped() 上而非单个 server 对象,重绑换 socket 不终止进程;TephraServer.stop() 对从未开始服务的实例跳过 shutdown 握手。urls 的局域网地址枚举为尽力而为(gethostbyname_ex 回落 UDP 路由探测),测试只断言回环项。
 23. **F2(运行页/对话页)落地细节**:运行页表单字段与 settings 键一一对应并在 change 事件即持久化(max_context/vram_reserve_mib/kv_resident/max_running → POST /api/settings;模型下拉经 /api/models/pick);温度无 schema 键(观察到的键集无此键),作为每请求参数在运行页与对话页间共享。启动/重启/停止按钮回显后端消息并刷新相位;引擎状态行(版本/相位/PID)与实时统计(总延迟/首 token 延迟/解码速度/词元)由 /api/state 轮询与最近一次对话统计渲染,/api/chat 的 stats 增转引擎自报 timings(ttft_ms/decode_tps/prompt_tps)与 usage.total_tokens(容忍缺省与畸形)。对话页整段历史随每轮重发;§4 契约为阻塞式 POST,"流式"在 UI 层实现为对已收到文本的分块渐进渲染;每条回复附延迟元信息,会话汇总条统计轮数/平均延迟/累计词元,另有清空按钮与 Enter 发送。i18n 观察器扩展:rememberSource(动态标签换源后重学源文,相位词等动态值语言往返不残留)与 data-no-translate(对话正文为数据非文案,观察者不译不学源);全部动态 UI 文案以源文写入 DOM 交由观察器就地翻译。UI 新增 /api/heartbeat 心跳(15s 一次,window_open=标签页可见性),补齐看门狗依赖的 UI 存活信号(此前 UI 从未发心跳)。
+24. **F3(电池读取,§13 A6)落地细节**:/api/hw 快照新增 battery 维度,默认读取器调 kernel32.GetSystemPowerStatus(**不在 powrprof**,本机实测);BatteryFlag 含 0x80(无系统电池)时 available=False 且 reason="no battery",不报错;有电池则报 ac_line_status/charging/percent(255=未知→null)。读取器可注入(battery_reader),能量积分维持 GPU 基线不变(A6)。监测页经既有 unavailable 原因行显示 "battery: no battery";有电池时另渲染百分比/充电/电源状态行。
 
 ## 规格疑问清单(留给规格维护者)
 

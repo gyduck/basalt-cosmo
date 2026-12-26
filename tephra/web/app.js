@@ -192,6 +192,13 @@
       if (disk.available) {
         lines.push("disk: " + disk.used_pct + "%");
       }
+      var battery = snap.battery || {};
+      if (battery.available) {
+        lines.push("battery: " +
+          (battery.percent == null ? "?" : battery.percent) + "%" +
+          (battery.charging ? " charging" : "") +
+          (battery.ac_line_status === 1 ? " on ac" : " on battery"));
+      }
       var unavailable = snap.unavailable || [];
       for (var j = 0; j < unavailable.length; j++) {
         lines.push(unavailable[j].item + ": " + unavailable[j].reason);

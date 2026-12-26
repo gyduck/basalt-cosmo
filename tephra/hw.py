@@ -2,11 +2,14 @@
 
 Sensors come from whatever the machine offers: GPU readings through
 nvidia-smi when present, RAM through the Windows memory-status API,
-disk usage through shutil, CPU basics through the stdlib. Every reading
-carries its source (firmware/driver/library) and every missing item
-reports a reason instead of showing blank. Peak values are tracked in
-memory for the lifetime of the process, and temperatures can be rendered
-in Celsius or Fahrenheit.
+disk usage through shutil, CPU basics through the stdlib, and battery
+status through the Win32 power-status API. Maintenance answer A6 keeps
+the battery read optional: a machine without one reports
+reason "no battery" instead of failing. Every reading carries its
+source (firmware/driver/library) and every missing item reports a
+reason instead of showing blank. Peak values are tracked in memory for
+the lifetime of the process, and temperatures can be rendered in
+Celsius or Fahrenheit.
 """
 
 from __future__ import annotations
@@ -71,10 +74,12 @@ class HardwareSampler:
     """Produces /api/hw snapshots and remembers peaks."""
 
     def __init__(self, app, run_command: Optional[Callable] = None,
-                 time_fn: Optional[Callable[[], float]] = None):
+                 time_fn: Optional[Callable[[], float]] = None,
+                 battery_reader: Optional[Callable[[], dict]] = None):
         self.app = app
         self._run = run_command or self._shell
         self._time = time_fn or time.monotonic
+        self._read_battery = battery_reader or self._windows_battery
         self.peaks: dict = {"gpu_temperature_c": None,
                             "gpu_power_w": None, "memory_used_mib": None,
                             "disk_used_pct": None}
@@ -163,6 +168,49 @@ class HardwareSampler:
             info["reason"] = "load average unavailable on this platform"
         return info
 
+
+    # ------------------------------------------------------------ battery
+    def _windows_battery(self) -> dict:
+        """One Win32 battery-status poll; desktops report "no battery".
+
+        Maintenance answer A6 keeps this optional and quiet: a machine
+        without a battery yields reason "no battery" rather than an error,
+        and the energy integral stays GPU-based regardless.
+        """
+        if os.name != "nt":
+            return {"available": False, "reason": "no battery",
+                    "source": None}
+        try:
+            class POWER_STATUS(ctypes.Structure):
+                _fields_ = [
+                    ("ac_line", ctypes.c_ubyte),
+                    ("battery_flag", ctypes.c_ubyte),
+                    ("life_percent", ctypes.c_ubyte),
+                    ("reserved", ctypes.c_ulong),
+                    ("life_minutes", ctypes.c_ubyte),
+                    ("full_life_minutes", ctypes.c_ubyte),
+                ]
+
+            status = POWER_STATUS()
+            if not ctypes.windll.kernel32.GetSystemPowerStatus(
+                    ctypes.byref(status)):
+                return {"available": False,
+                        "reason": "power status api failed",
+                        "source": "windows-api"}
+        except (AttributeError, OSError) as exc:
+            return {"available": False,
+                    "reason": "battery api unavailable: %s" % exc,
+                    "source": "windows-api"}
+        reading = {"available": True, "reason": None,
+                   "source": "windows-api",
+                   "ac_line_status": status.ac_line,
+                   "charging": bool(status.battery_flag & 8),
+                   "percent": (None if status.life_percent == 255
+                               else status.life_percent)}
+        if status.battery_flag & 128:      # 0x80: no system battery
+            reading["available"] = False
+            reading["reason"] = "no battery"
+        return reading
     # ------------------------------------------------------------- energy
     def integrate_energy(self, snap: dict, now: Optional[float] = None) -> float:
         """Accumulate total GPU power draw into an energy budget (mWh).
@@ -196,6 +244,7 @@ class HardwareSampler:
         memory = self._memory()
         disk = self._disk()
         cpu = self._cpu()
+        battery = self._read_battery()
         if units == "f":
             for entry in gpu["gpus"]:
                 temperature = entry.get("temperature_c")
@@ -204,12 +253,14 @@ class HardwareSampler:
                     entry["unit"] = "f"
         unavailable = []
         for name, reading in (("gpu", gpu), ("memory", memory),
-                              ("disk", disk), ("cpu", cpu)):
+                              ("disk", disk), ("cpu", cpu),
+                              ("battery", battery)):
             if not reading.get("available"):
                 unavailable.append({"item": name,
                                     "reason": reading.get("reason", "unknown")})
         snapshot = {"units": units if units == "f" else "c", "gpu": gpu,
                     "memory": memory, "disk": disk, "cpu": cpu,
+                    "battery": battery,
                     "peaks": dict(self.peaks), "unavailable": unavailable}
         snapshot["energy_mwh"] = self.integrate_energy(snapshot)
         return snapshot
