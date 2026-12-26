@@ -360,6 +360,8 @@ function baseSnapshot(overrides) {
     elementsById["hw-arch"].textContent === "AMD64" &&
     elementsById["hw-python"].textContent === "3.13.1" &&
     elementsById["hw-cpus"].textContent === "16");
+  check("the instruction-set label folds the arch onto x86-64",
+    elementsById["hw-isa"].textContent === "x86-64");
   // Missing machine fields degrade to the dash placeholder.
   api.renderOverview({ engine: {}, settings: {}, models: [],
                        machine: {} });
@@ -367,7 +369,8 @@ function baseSnapshot(overrides) {
     elementsById["hw-os"].textContent === "\u2014" &&
     elementsById["hw-arch"].textContent === "\u2014" &&
     elementsById["hw-python"].textContent === "\u2014" &&
-    elementsById["hw-cpus"].textContent === "\u2014");
+    elementsById["hw-cpus"].textContent === "\u2014" &&
+    elementsById["hw-isa"].textContent === "\u2014");
   // The audit's dead dictionary key is revived in the shipped page.
   check("the revived dead key ships and the placeholder is gone",
     html.indexOf("GPU / CPU / \u5185\u5b58 / \u78c1\u76d8") >= 0 &&

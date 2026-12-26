@@ -76,6 +76,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "选择引擎": "選擇引擎", "选择模型": "選擇模型", "当前": "當前",
         "引擎正在运行，切换版本需先停止。停止引擎并切换？":
             "引擎正在運行，切換版本需先停止。停止引擎並切換？",
+        # --- F9: overview instruction-set label (spec section 3) --------------
+        "指令集": "指令集",
         # --- F9: merged engine-and-model management page (spec section 3) ----
         "引擎与模型": "引擎與模型", "引擎与模型管理": "引擎與模型管理",
         "更新源": "更新來源", "zip 路径": "zip 路徑", "目录路径": "目錄路徑",
@@ -156,6 +158,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "当前": "Current",
         "引擎正在运行，切换版本需先停止。停止引擎并切换？":
             "The engine is running; switching versions requires stopping it first. Stop the engine and switch?",
+        # --- F9: overview instruction-set label (spec section 3) --------------
+        "指令集": "Instruction set",
         # --- F9: merged engine-and-model management page (spec section 3) ----
         "引擎与模型": "Engines & Models",
         "引擎与模型管理": "Engine & Model Management",
@@ -237,6 +241,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "当前": "現在",
         "引擎正在运行，切换版本需先停止。停止引擎并切换？":
             "エンジンは実行中です。バージョンの切り替えにはまず停止が必要です。エンジンを停止して切り替えますか？",
+        # --- F9: overview instruction-set label (spec section 3) --------------
+        "指令集": "命令セット",
         # --- F9: merged engine-and-model management page (spec section 3) ----
         "引擎与模型": "エンジンとモデル",
         "引擎与模型管理": "エンジンとモデル管理",

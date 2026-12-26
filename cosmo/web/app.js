@@ -91,6 +91,48 @@
     $("hw-python").textContent = machine.python || "—";
     $("hw-cpus").textContent = machine.cpus == null
       ? "—" : String(machine.cpus);
+    // The instruction-set label of the spec's overview entry: the arch
+    // string folded onto the two families this launcher targets.
+    $("hw-isa").textContent = instructionSetLabel(machine.arch);
+  }
+
+  function instructionSetLabel(arch) {
+    var value = String(arch || "").toLowerCase();
+    if (!value) return "—";
+    if (value.indexOf("amd64") >= 0 || value.indexOf("x86_64") >= 0 ||
+        value.indexOf("x64") >= 0) return "x86-64";
+    if (value.indexOf("arm") === 0 || value.indexOf("aarch64") >= 0) {
+      return "ARM64";
+    }
+    return String(arch);
+  }
+
+  // Engine log tail (spec section 3 overview entry): incremental reads of
+  // /api/logs keep a bounded tail in the overview card. Log lines are data,
+  // not interface copy -- the host carries data-no-translate.
+  var logTailTotal = 0;
+
+  function pollLogTail() {
+    api("GET", "/api/logs?after=" + logTailTotal).then(function (result) {
+      var host = $("overview-log");
+      if (!host) return;
+      var lines = (result && result.lines) || [];
+      var total = (result && result.total) || 0;
+      if (typeof total === "number") logTailTotal = total;
+      if (!lines.length) return;
+      if (logTailTotal === lines.length && host.textContent === "—") {
+        host.textContent = "";   // first real tail replaces the placeholder
+      }
+      for (var i = 0; i < lines.length; i++) {
+        var line = document.createElement("div");
+        line.setAttribute("data-no-translate", "");
+        line.textContent = lines[i];
+        host.appendChild(line);
+      }
+      while (host.children.length > 200) {
+        host.removeChild(host.children[0]);
+      }
+    }).catch(function () { /* the console survives a missed poll */ });
   }
 
   // ------------------------------------------------- overview selection
@@ -1600,6 +1642,7 @@
     pollTimer = setInterval(function () {
       pollState();
       if (currentPage() === "monitor") pollMonitor();
+      if (currentPage() === "overview") pollLogTail();
     }, 2000);
   }
 

@@ -360,6 +360,28 @@ class ModelDownloadHttpTests(unittest.TestCase):
         self.assertEqual(body["download"]["state"], "done")
 
 
+class OverviewSpecGapTests(unittest.TestCase):
+    """The two overview elements of the spec entry that sit next to the
+    F9-1 selection controls: the instruction-set label and the engine log
+    tail (the log host carries data-no-translate; log lines are data)."""
+
+    def test_instruction_set_label_ships_and_is_keyed(self):
+        html = read_web("index.html")
+        self.assertIn('id="hw-isa"', html)
+        self.assertIn("<dt>指令集</dt>", html)
+        for locale, table in TRANSLATIONS.items():
+            self.assertIn("指令集", table)
+            self.assertEqual(roundtrip("指令集", locale), "指令集")
+
+    def test_instruction_set_and_log_tail_wired(self):
+        app_js = read_web("app.js")
+        self.assertIn("instructionSetLabel", app_js)
+        self.assertIn("hw-isa", app_js)
+        # the engine log tail consumes /api/logs incrementally
+        self.assertIn("/api/logs", app_js)
+        self.assertIn('data-no-translate="true"', read_web("index.html"))
+
+
 if __name__ == "__main__":
     unittest.main()
 
