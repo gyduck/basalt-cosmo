@@ -14,8 +14,9 @@ import os
 import platform
 import time
 
+from .i18n import TRANSLATIONS
 from .settings_schema import SettingsValueError
-from .webserver import ApiError, TephraHttpService
+from .webserver import ApiError, RawBytes, TephraHttpService
 
 
 def machine_info() -> dict:
@@ -44,6 +45,7 @@ class CoreApi:
         service.route("POST", "/api/heartbeat", self.post_heartbeat)
         service.route("GET", "/api/session", self.get_session)
         service.route("POST", "/api/session", self.post_session)
+        service.route("GET", "/i18n-data.js", self.i18n_data)
         service.route("POST", "/api/engine/start", self.engine_start)
         service.route("POST", "/api/engine/stop", self.engine_stop)
         service.route("POST", "/api/engine/restart", self.engine_restart)
@@ -112,6 +114,15 @@ class CoreApi:
         app = self.app
         app.note_heartbeat(body.get("window_open"))
         return 200, {"ok": True, "mode": app.service_mode}
+
+    # --------------------------------------------------------- /i18n-data
+    def i18n_data(self, request):
+        """Serve the tested Python dictionaries to the console scripts."""
+        import json as _json
+        body = "window.TEPHRA_I18N = " + _json.dumps(
+            TRANSLATIONS, ensure_ascii=False) + ";\n"
+        return 200, RawBytes(body.encode("utf-8"),
+                             "application/javascript; charset=utf-8")
 
     # ------------------------------------------------------- /api/engines/*
     def engines_list(self, request):

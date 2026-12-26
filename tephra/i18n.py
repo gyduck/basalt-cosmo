@@ -1,0 +1,124 @@
+"""Interface language dictionaries and resolution rules (spec section 8).
+
+zh-CN is the source language: every user-facing string in the console is
+written once, in simplified Chinese, and the three other locales are keyed
+"source -> translation" dictionaries. The web console applies them in place
+via a DOM observer; this module mirrors the same data so the completeness
+and round-trip properties can be tested without a browser.
+
+Round-trip stability means: translating a source string to any locale and
+back through the reversed dictionary restores the source exactly, so
+flipping languages never leaves residue behind.
+"""
+
+from __future__ import annotations
+
+LOCALES = ("zh-CN", "zh-TW", "en", "ja")
+SOURCE_LOCALE = "zh-CN"
+
+TRANSLATIONS: dict[str, dict[str, str]] = {
+    "zh-TW": {
+        "总览": "總覽", "引擎管理": "引擎管理", "模型管理": "模型管理",
+        "运行": "運行", "对话测试": "對話測試", "监测": "監測", "设置": "設定",
+        "空闲": "空閒", "启动中": "啟動中", "已加载": "已載入", "错误": "錯誤",
+        "启动": "啟動", "重启": "重啟", "停止": "停止", "刷新": "刷新",
+        "检查更新": "檢查更新", "下载": "下載", "取消": "取消", "删除": "刪除",
+        "设为当前": "設為當前", "修复环境": "修復環境", "导入": "匯入",
+        "打开目录": "開啟資料夾", "保存": "儲存",
+        "引擎状态": "引擎狀態", "版本": "版本", "相位": "相位", "模型": "模型",
+        "硬件": "硬體", "引擎日志": "引擎日誌",
+        "外观": "外觀", "主题": "主題", "语言": "語言", "跟随系统": "跟隨系統",
+        "局域网访问": "區域網路存取", "访问码": "存取碼", "开机自启": "開機自啟",
+        "数据目录": "資料目錄", "Python 环境": "Python 環境", "一键修复": "一鍵修復",
+        "登录": "登入", "密码": "密碼", "登出": "登出",
+        "未安装引擎": "未安裝引擎", "暂无模型": "尚無模型",
+        "发送": "發送", "温度": "溫度", "上下文": "上下文",
+        "GPU / CPU / 内存 / 显存": "GPU / CPU / 記憶體 / 顯示記憶體",
+        "GPU / CPU / 内存 / 磁盘": "GPU / CPU / 記憶體 / 磁碟",
+    },
+    "en": {
+        "总览": "Overview", "引擎管理": "Engine Management",
+        "模型管理": "Model Management", "运行": "Run",
+        "对话测试": "Chat Test", "监测": "Monitor", "设置": "Settings",
+        "空闲": "Idle", "启动中": "Starting", "已加载": "Loaded",
+        "错误": "Error", "启动": "Start", "重启": "Restart", "停止": "Stop",
+        "刷新": "Refresh", "检查更新": "Check for Updates", "下载": "Download",
+        "取消": "Cancel", "删除": "Delete", "设为当前": "Set as Current",
+        "修复环境": "Repair Environment", "导入": "Import",
+        "打开目录": "Open Folder", "保存": "Save",
+        "引擎状态": "Engine Status", "版本": "Version", "相位": "Phase",
+        "模型": "Model", "硬件": "Hardware", "引擎日志": "Engine Log",
+        "外观": "Appearance", "主题": "Theme", "语言": "Language",
+        "跟随系统": "Follow System", "局域网访问": "LAN Access",
+        "访问码": "Access Code", "开机自启": "Start on Boot",
+        "数据目录": "Data Directory", "Python 环境": "Python Environment",
+        "一键修复": "One-Click Repair", "登录": "Sign In", "密码": "Password",
+        "登出": "Sign Out", "未安装引擎": "No engines installed",
+        "暂无模型": "No models yet", "发送": "Send",
+        "温度": "Temperature", "上下文": "Context",
+        "GPU / CPU / 内存 / 显存": "GPU / CPU / Memory / VRAM",
+        "GPU / CPU / 内存 / 磁盘": "GPU / CPU / Memory / Disk",
+    },
+    "ja": {
+        "总览": "概要", "引擎管理": "エンジン管理", "模型管理": "モデル管理",
+        "运行": "実行", "对话测试": "チャットテスト", "监测": "モニタ",
+        "设置": "設定", "空闲": "アイドル", "启动中": "起動中",
+        "已加载": "読み込み済み", "错误": "エラー", "启动": "起動",
+        "重启": "再起動", "停止": "停止", "刷新": "更新",
+        "检查更新": "更新を確認", "下载": "ダウンロード", "取消": "キャンセル",
+        "删除": "削除", "设为当前": "現在のエンジンに設定",
+        "修复环境": "環境を修復", "导入": "インポート",
+        "打开目录": "フォルダを開く", "保存": "保存",
+        "引擎状态": "エンジン状態", "版本": "バージョン", "相位": "フェーズ",
+        "模型": "モデル", "硬件": "ハードウェア", "引擎日志": "エンジンログ",
+        "外观": "外観", "主题": "テーマ", "语言": "言語",
+        "跟随系统": "システム追従", "局域网访问": "ローカルネットワーク",
+        "访问码": "アクセスコード", "开机自启": "自動起動",
+        "数据目录": "データディレクトリ", "Python 环境": "Python 環境",
+        "一键修复": "ワンクリック修復", "登录": "ログイン", "密码": "パスワード",
+        "登出": "ログアウト", "未安装引擎": "エンジン未インストール",
+        "暂无模型": "モデルなし", "发送": "送信",
+        "温度": "温度", "上下文": "コンテキスト",
+        "GPU / CPU / 内存 / 显存": "GPU / CPU / メモリ / VRAM",
+        "GPU / CPU / 内存 / 磁盘": "GPU / CPU / メモリ / ディスク",
+    },
+}
+
+
+def translate(locale: str, text: str) -> str:
+    """Map one source string; unknown locale or missing entry keeps source."""
+    if locale == SOURCE_LOCALE:
+        return text
+    table = TRANSLATIONS.get(locale)
+    if not table:
+        return text
+    return table.get(text, text)
+
+
+def reverse_map(locale: str) -> dict[str, str]:
+    """translation -> source for one locale (round-trip checking)."""
+    table = TRANSLATIONS.get(locale, {})
+    return {value: key for key, value in table.items()}
+
+
+def resolve_system_locale(nav_language: str) -> str:
+    """Pick the closest supported locale for a browser language tag.
+
+    Used when the locale setting is "system": the console then always
+    follows the system language (spec section 8).
+    """
+    tag = (nav_language or "").strip().lower().replace("_", "-")
+    if tag.startswith("zh"):
+        if any(part in tag for part in ("tw", "hk", "mo", "hant")):
+            return "zh-TW"
+        return "zh-CN"
+    if tag.startswith("ja"):
+        return "ja"
+    return "en"
+
+
+def roundtrip(source: str, locale: str) -> str:
+    """Translate to a locale and back; equals the source when well-formed."""
+    forward = translate(locale, source)
+    back = reverse_map(locale)
+    return back.get(forward, forward)

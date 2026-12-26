@@ -1,0 +1,58 @@
+/* Tephra console base styles: dark-first, minimal. */
+:root {
+  --bg: #14161a; --panel: #1d2026; --ink: #e8e6e0; --dim: #9a968c;
+  --accent: #d9822b; --line: #2c3038;
+}
+:root[data-theme="light"] {
+  --bg: #f5f4f0; --panel: #ffffff; --ink: #23252a; --dim: #6b675e;
+  --accent: #b45f13; --line: #ddd9d0;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; font-family: system-ui, "Segoe UI", sans-serif;
+  background: var(--bg); color: var(--ink);
+}
+#topbar {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line);
+}
+#brand { font-weight: 700; letter-spacing: 0.12em; color: var(--accent); }
+#nav { display: flex; gap: 4px; flex-wrap: wrap; }
+#nav a {
+  color: var(--dim); text-decoration: none; padding: 6px 10px; border-radius: 6px;
+}
+#nav a.active { color: var(--ink); background: var(--line); }
+#session-area { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+#login-panel {
+  display: flex; gap: 8px; padding: 8px 16px; background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+main { padding: 16px; max-width: 960px; margin: 0 auto; }
+.page h2 { font-size: 16px; margin: 18px 0 8px; }
+.page h3 { font-size: 14px; margin: 12px 0 6px; color: var(--dim); }
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 12px; margin-bottom: 12px;
+}
+.card dl { display: grid; grid-template-columns: 80px 1fr; gap: 4px 10px; margin: 0 0 10px; }
+.card dt { color: var(--dim); } .card dd { margin: 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+button {
+  background: var(--accent); color: #fff; border: 0; border-radius: 6px;
+  padding: 6px 12px; cursor: pointer;
+}
+button:hover { filter: brightness(1.1); }
+input, select, textarea {
+  background: var(--bg); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 8px;
+}
+label { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+label span { color: var(--dim); min-width: 90px; }
+.list { list-style: none; padding: 0; margin: 0; }
+.list li {
+  display: flex; gap: 8px; align-items: center; padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.log { font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+  white-space: pre-wrap; min-height: 80px; }
+

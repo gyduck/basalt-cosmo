@@ -4,19 +4,143 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tephra</title>
-<style>
-  body { font-family: system-ui, sans-serif; background:#14161a; color:#e8e6e0;
-         display:flex; align-items:center; justify-content:center; height:100vh; margin:0; }
-  .card { text-align:center; }
-  h1 { font-weight:600; letter-spacing:0.08em; }
-  p { color:#9a968c; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="card">
-<h1>Tephra</h1>
-<p>控制台构建中 (M2) / console under construction.</p>
+<header id="topbar">
+  <span id="brand">Tephra</span>
+  <nav id="nav">
+    <a href="#/overview" data-page="overview">总览</a>
+    <a href="#/engines" data-page="engines">引擎管理</a>
+    <a href="#/models" data-page="models">模型管理</a>
+    <a href="#/run" data-page="run">运行</a>
+    <a href="#/chat" data-page="chat">对话测试</a>
+    <a href="#/monitor" data-page="monitor">监测</a>
+    <a href="#/settings" data-page="settings">设置</a>
+  </nav>
+  <div id="session-area">
+    <span id="session-state"></span>
+    <button id="btn-login" type="button">登录</button>
+    <button id="btn-logout" type="button" hidden>登出</button>
+  </div>
+</header>
+<div id="login-panel" hidden>
+  <input id="login-password" type="password" placeholder="密码">
+  <button id="btn-login-send" type="button">登录</button>
 </div>
+<main>
+  <section id="page-overview" class="page">
+    <h2>引擎状态</h2>
+    <div class="card" id="overview-engine">
+      <dl>
+        <dt>版本</dt><dd id="ov-version">—</dd>
+        <dt>相位</dt><dd id="ov-phase">空闲</dd>
+        <dt>模型</dt><dd id="ov-model">—</dd>
+      </dl>
+      <div class="row">
+        <button id="ov-start" type="button">启动</button>
+        <button id="ov-restart" type="button">重启</button>
+        <button id="ov-stop" type="button">停止</button>
+        <button id="ov-refresh" type="button">刷新</button>
+      </div>
+    </div>
+    <h2>硬件</h2>
+    <div class="card" id="overview-hw">
+      <p id="hw-summary">GPU / CPU / 内存 / 显存</p>
+    </div>
+    <h2>引擎日志</h2>
+    <pre id="overview-log" class="card log">—</pre>
+  </section>
+
+  <section id="page-engines" class="page" hidden>
+    <h2>引擎管理</h2>
+    <div class="row">
+      <button id="eng-check" type="button">检查更新</button>
+      <button id="eng-download" type="button">下载</button>
+      <input id="eng-import-path" type="text" placeholder="导入">
+      <button id="eng-import" type="button">导入</button>
+    </div>
+    <div class="card" id="eng-current">—</div>
+    <ul id="eng-list" class="list"></ul>
+  </section>
+
+  <section id="page-models" class="page" hidden>
+    <h2>模型管理</h2>
+    <ul id="model-list" class="list"></ul>
+  </section>
+
+  <section id="page-run" class="page" hidden>
+    <h2>运行</h2>
+    <div class="card">
+      <label><span>模型</span><select id="run-model"></select></label>
+      <label><span>温度</span><input id="run-temperature" type="number" step="0.1" value="0.7"></label>
+      <label><span>上下文</span><input id="run-context" type="number" value="1048576"></label>
+      <div class="row">
+        <button id="run-start" type="button">启动</button>
+        <button id="run-restart" type="button">重启</button>
+        <button id="run-stop" type="button">停止</button>
+      </div>
+      <p id="run-stats">—</p>
+    </div>
+  </section>
+
+  <section id="page-chat" class="page" hidden>
+    <h2>对话测试</h2>
+    <div class="card">
+      <textarea id="chat-input" rows="4"></textarea>
+      <div class="row">
+        <button id="chat-send" type="button">发送</button>
+      </div>
+      <ul id="chat-log" class="list"></ul>
+    </div>
+  </section>
+
+  <section id="page-monitor" class="page" hidden>
+    <h2>监测</h2>
+    <div class="card" id="monitor-grid">
+      <p>GPU / CPU / 内存 / 磁盘</p>
+    </div>
+  </section>
+
+  <section id="page-settings" class="page" hidden>
+    <h2>设置</h2>
+    <div class="card">
+      <h3>外观</h3>
+      <label><span>主题</span><select id="set-theme">
+        <option value="auto">auto</option>
+        <option value="light">light</option>
+        <option value="dark">dark</option>
+      </select></label>
+      <label><span>语言</span><select id="set-locale">
+        <option value="system">跟随系统</option>
+        <option value="zh-CN">zh-CN</option>
+        <option value="zh-TW">zh-TW</option>
+        <option value="en">en</option>
+        <option value="ja">ja</option>
+      </select></label>
+      <h3>局域网访问</h3>
+      <label><span>局域网访问</span><input id="set-web-lan" type="checkbox"></label>
+      <label><span>访问码</span><input id="set-web-token" type="text"></label>
+      <label><span>开机自启</span><input id="set-autostart" type="checkbox"></label>
+      <h3>Python 环境</h3>
+      <div class="row">
+        <button id="set-fix" type="button">一键修复</button>
+      </div>
+      <p id="set-fix-status">—</p>
+    </div>
+    <div class="card">
+      <h3>数据目录</h3>
+      <p id="set-data-dir">—</p>
+    </div>
+    <div class="row">
+      <button id="set-save" type="button">保存</button>
+      <button id="set-cancel" type="button">取消</button>
+    </div>
+  </section>
+</main>
+<script src="i18n-data.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
 
