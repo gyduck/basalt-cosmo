@@ -363,6 +363,33 @@ function baseSnapshot(overrides) {
   check("the revived dead key ships and the placeholder is gone",
     html.indexOf("GPU / CPU / \u5185\u5b58 / \u78c1\u76d8") >= 0 &&
     html.indexOf("GPU / CPU / \u5185\u5b58 / \u663e\u5b58") < 0);
+  // ---- F7-5: GPU memory foot and temperature source annotation -------------
+  api.renderMonitorCards(baseSnapshot());
+  check("GPU memory foot sums used/total across the GPUs",
+    textOf(elementsById["mon-vram-foot"]).indexOf("8.0 / 24.0 GiB") >= 0);
+  check("temperature foot names the source GPU index",
+    textOf(elementsById["mon-temp-foot"]).indexOf("\u6765\u6e90") >= 0 &&
+    textOf(elementsById["mon-temp-foot"]).indexOf("GPU 0") >= 0);
+
+  // Two GPUs: the foot still sums both cards.
+  var twoGpuSnap = baseSnapshot();
+  twoGpuSnap.gpu.gpus.push({
+    name: "Test GPU 2", temperature_c: 40, power_draw_w: 50,
+    memory_used_mib: 4096, memory_total_mib: 12288,
+    pcie_link_gen: 3, utilization_pct: 25,
+  });
+  api.renderMonitorCards(twoGpuSnap);
+  check("memory foot sums across multiple GPUs",
+    textOf(elementsById["mon-vram-foot"]).indexOf("12.0 / 36.0 GiB") >= 0);
+
+  // Degradation: no GPU at all -> the memory foot degrades like its peers.
+  var noGpuSnap = baseSnapshot();
+  noGpuSnap.gpu = { available: false, reason: "no gpu reported", gpus: [] };
+  noGpuSnap.unavailable = [{ item: "gpu", reason: "no gpu reported" }];
+  api.renderMonitorCards(noGpuSnap);
+  check("memory foot degrades with the shared GPU reason",
+    textOf(elementsById["mon-vram-foot"]).indexOf("no gpu reported") >= 0 &&
+    textOf(elementsById["mon-vram-foot"]).indexOf("\u65e0\u6570\u636e") >= 0);
   if (failures > 0) {
     console.log("CONSOLE-RENDER-FAILED " + failures);
     process.exit(1);

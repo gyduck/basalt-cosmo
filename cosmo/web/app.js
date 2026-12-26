@@ -304,7 +304,10 @@
     // part of this sampler's key set and report themselves as no-data.
     $("mon-temp-unit").textContent = unit;
     setSegments($("mon-temp-meta"), [["nvidia-smi", true]]);
+    // gpus[0] convention: this card reads the first GPU's sensor; the foot
+    // names that source index explicitly (audit finding, F7).
     var gpuTemp = gpus.length ? gpus[0].temperature_c : null;
+    var gpuTempIndex = gpus.length ? 0 : -1;
     var peaks = snap.peaks || {};
     if (gpuTemp == null) {
       $("mon-temp-value").textContent = "—";
@@ -316,6 +319,8 @@
       setSegments($("mon-temp-foot"),
         [["峰值", false],
          [" " + fixed(peaks.gpu_temperature_c, 1) + " " + unit, true],
+         [" · ", true],
+         ["来源", false], [" GPU " + gpuTempIndex, true],
          [" · ", true],
          ["CPU 温度", false], [" ", true], ["无数据", false]]);
     }
@@ -370,6 +375,8 @@
       var gpuReason = reasonFor(snap, "gpu");
       degraded($("mon-gpuload-foot"), gpuReason);
       degraded($("mon-pcie-foot"), gpuReason);
+      // The memory foot degrades with the same shared reason (F7).
+      degraded($("mon-vram-foot"), gpuReason);
       setSegments($("mon-gpuload-meta"), [["—", true]]);
       setSegments($("mon-vram-meta"), [["—", true]]);
       setSegments($("mon-pcie-meta"), [["—", true]]);
@@ -395,6 +402,24 @@
       setSegments($("mon-gpuload-foot"), loadMissing
         ? [["无数据", false], [": " + loadMissing, true]] : []);
       setSegments($("mon-pcie-foot"), []);
+      // The memory foot carries the used/total sum across the GPUs (F7);
+      // a GPU family that reports no memory degrades like its peers.
+      var vramUsedSum = null;
+      var vramTotalSum = null;
+      for (i = 0; i < gpus.length; i++) {
+        if (gpus[i].memory_used_mib != null) {
+          vramUsedSum = (vramUsedSum || 0) + Number(gpus[i].memory_used_mib);
+        }
+        if (gpus[i].memory_total_mib != null) {
+          vramTotalSum = (vramTotalSum || 0)
+                         + Number(gpus[i].memory_total_mib);
+        }
+      }
+      setSegments($("mon-vram-foot"),
+        vramUsedSum == null || vramTotalSum == null
+          ? [["无数据", false], [": ", true],
+             ["gpu reports no memory", true]]
+          : [[gib(vramUsedSum) + " / " + gib(vramTotalSum) + " GiB", true]]);
     }
 
     // Network throughput

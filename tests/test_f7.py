@@ -112,6 +112,23 @@ class OverviewHardwareCardTests(unittest.TestCase):
                        "hw-python", "hw-cpus"):
             self.assertIn(marker, app_js)
 
+class GpuFootConsistencyTests(unittest.TestCase):
+    def test_vram_card_owns_a_foot_before_its_chart(self):
+        html = read_web("index.html")
+        self.assertIn('id="mon-vram-foot"', html)
+        self.assertLess(html.index('id="mon-vram-foot"'),
+                        html.index('id="mon-vram-chart"'))
+
+    def test_controller_sums_memory_and_annotates_the_source(self):
+        app_js = read_web("app.js")
+        self.assertIn("mon-vram-foot", app_js)
+        # the degraded foot reuses the shared GPU reason, like its peers
+        self.assertIn("gpu reports no memory", app_js)
+        self.assertIn("degraded($(\"mon-vram-foot\"), gpuReason)", app_js)
+        # the temperature foot names the gpus[0] source index
+        self.assertIn("gpuTempIndex", app_js)
+        self.assertIn("[\"\u6765\u6e90\", false], [\" GPU \"", app_js)
+
 class ConsoleRenderNodeTests(unittest.TestCase):
     def test_controller_render_logic_under_node(self):
         if not NODE:
