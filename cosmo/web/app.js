@@ -315,8 +315,14 @@
     if (memory.available) {
       $("mon-mem-value").textContent = fixed(memory.used_pct, 1);
       $("mon-mem-bar").style.width = Math.min(100, memory.used_pct || 0) + "%";
-      setSegments($("mon-mem-foot"),
-        [[gib(memory.used_mib) + " / " + gib(memory.total_mib) + " GiB", true]]);
+      var memFoot = [[gib(memory.used_mib) + " / " + gib(memory.total_mib)
+                      + " GiB", true]];
+      // The remembered peak joins the foot only once one exists.
+      if (peaks.memory_used_mib != null) {
+        memFoot.push([" · ", true], ["峰值", false],
+                     [" " + gib(peaks.memory_used_mib) + " GiB", true]);
+      }
+      setSegments($("mon-mem-foot"), memFoot);
       setSegments($("mon-mem-meta"), [[memory.source || "", true]]);
     } else {
       $("mon-mem-value").textContent = "—";
@@ -329,8 +335,13 @@
     if (disk.available) {
       $("mon-disk-value").textContent = fixed(disk.used_pct, 1);
       $("mon-disk-bar").style.width = Math.min(100, disk.used_pct || 0) + "%";
-      setSegments($("mon-disk-foot"),
-        [[gigabytes(disk.used_bytes) + " / " + gigabytes(disk.total_bytes), true]]);
+      var diskFoot = [[gigabytes(disk.used_bytes) + " / "
+                       + gigabytes(disk.total_bytes), true]];
+      if (peaks.disk_used_pct != null) {
+        diskFoot.push([" · ", true], ["峰值", false],
+                      [" " + fixed(peaks.disk_used_pct, 1) + "%", true]);
+      }
+      setSegments($("mon-disk-foot"), diskFoot);
       setSegments($("mon-disk-meta"), [[disk.source || "", true]]);
     } else {
       $("mon-disk-value").textContent = "—";
@@ -407,10 +418,15 @@
     } else {
       $("mon-power-value").textContent = fixed(powerTotal, 1);
       var kwh = (snap.energy_mwh || 0) / 1000000;
-      setSegments($("mon-power-foot"),
-        [["CPU 功耗", false], [" ", true], ["无数据", false],
+      var powerFoot = [["CPU 功耗", false], [" ", true], ["无数据", false],
          [" · ", true],
-         ["累计电量", false], [" " + kwh.toFixed(3) + " kWh", true]]);
+         ["累计电量", false], [" " + kwh.toFixed(3) + " kWh", true]];
+      // The GPU power peak joins the foot only once one exists.
+      if (peaks.gpu_power_w != null) {
+        powerFoot.push([" · ", true], ["峰值", false],
+                       [" " + fixed(peaks.gpu_power_w, 1) + " W", true]);
+      }
+      setSegments($("mon-power-foot"), powerFoot);
       setSegments($("mon-power-meta"), [["nvidia-smi", true]]);
     }
 

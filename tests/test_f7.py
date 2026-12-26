@@ -61,6 +61,24 @@ class BatteryCardMarkupTests(unittest.TestCase):
         self.assertIn("conditionFor: batteryCondition", app_js)
 
 
+class PeakFootTests(unittest.TestCase):
+    def test_peak_label_is_keyed_in_every_locale(self):
+        # the peak label already lives in every locale (temperature card)
+        for locale, table in TRANSLATIONS.items():
+            self.assertIn("峰值", table)
+            self.assertEqual(roundtrip("峰值", locale), "峰值")
+
+    def test_controller_consumes_the_remembered_peaks(self):
+        app_js = read_web("app.js")
+        # each foot consumes its peak key behind a non-null guard
+        for marker in ("peaks.memory_used_mib != null",
+                       "peaks.disk_used_pct != null",
+                       "peaks.gpu_power_w != null"):
+            self.assertIn(marker, app_js)
+        # the memory/disk feet keep the used/total pair beside the peak
+        self.assertIn("gib(memory.used_mib)", app_js)
+        self.assertIn("gigabytes(disk.used_bytes)", app_js)
+
 class ConsoleRenderNodeTests(unittest.TestCase):
     def test_controller_render_logic_under_node(self):
         if not NODE:

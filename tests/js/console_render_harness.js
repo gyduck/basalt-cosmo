@@ -292,6 +292,36 @@ function baseSnapshot(overrides) {
   check("a failing power api also hides the card",
     batteryCard.style.store.display === "none");
 
+  // ---- F7-2: remembered peaks join the card feet --------------------------
+  api.renderMonitorCards(baseSnapshot());   // every peak remembered
+  var memFoot = textOf(elementsById["mon-mem-foot"]);
+  var diskFoot = textOf(elementsById["mon-disk-foot"]);
+  var powerFoot = textOf(elementsById["mon-power-foot"]);
+  check("memory foot carries the used/total pair and the peak label",
+    memFoot.indexOf("16.0 / 32.0 GiB") >= 0 &&
+    memFoot.indexOf("峰值") >= 0 &&
+    memFoot.indexOf("16.0 GiB") >= 0);
+  check("disk foot carries the used/total pair and the peak label",
+    diskFoot.indexOf("50.0 GiB / 100.0 GiB") >= 0 &&
+    diskFoot.indexOf("峰值") >= 0 &&
+    diskFoot.indexOf("50.0%") >= 0);
+  check("power foot carries the GPU power peak label",
+    powerFoot.indexOf("峰值") >= 0 &&
+    powerFoot.indexOf("100.0 W") >= 0);
+
+  // Without remembered peaks the labels disappear (nothing fabricated).
+  var noPeakSnap = baseSnapshot();
+  noPeakSnap.peaks = { gpu_temperature_c: null, gpu_power_w: null,
+                       memory_used_mib: null, disk_used_pct: null };
+  api.renderMonitorCards(noPeakSnap);
+  check("feet drop the peak labels when no peak exists",
+    textOf(elementsById["mon-mem-foot"]).indexOf("峰值") < 0 &&
+    textOf(elementsById["mon-disk-foot"]).indexOf("峰值") < 0 &&
+    textOf(elementsById["mon-power-foot"]).indexOf("峰值") < 0);
+  check("feet keep their base content without peaks",
+    textOf(elementsById["mon-mem-foot"]).indexOf("16.0 / 32.0 GiB") >= 0 &&
+    textOf(elementsById["mon-disk-foot"]).indexOf("50.0 GiB / 100.0 GiB") >= 0 &&
+    textOf(elementsById["mon-power-foot"]).indexOf("累计电量") >= 0);
   if (failures > 0) {
     console.log("CONSOLE-RENDER-FAILED " + failures);
     process.exit(1);
