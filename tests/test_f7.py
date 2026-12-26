@@ -79,6 +79,17 @@ class PeakFootTests(unittest.TestCase):
         self.assertIn("gib(memory.used_mib)", app_js)
         self.assertIn("gigabytes(disk.used_bytes)", app_js)
 
+class PrefillSpeedTests(unittest.TestCase):
+    def test_prefill_copy_is_keyed_in_every_locale(self):
+        for locale, table in TRANSLATIONS.items():
+            self.assertIn("预填充速度", table)
+            self.assertEqual(roundtrip("预填充速度", locale), "预填充速度")
+
+    def test_run_stats_render_prefill_with_placeholder(self):
+        app_js = read_web("app.js")
+        self.assertIn("预填充速度", app_js)
+        self.assertIn("stats.prompt_tps != null", app_js)
+
 class ConsoleRenderNodeTests(unittest.TestCase):
     def test_controller_render_logic_under_node(self):
         if not NODE:

@@ -801,6 +801,11 @@
     if (stats.decode_tps != null) {
       rows.push(["解码速度", stats.decode_tps + " tok/s"]);
     }
+    // Prefill speed mirrors the decode speed row; engines that do not
+    // report prompt throughput get the placeholder instead of a silent gap.
+    rows.push(["预填充速度",
+               stats.prompt_tps != null
+                 ? stats.prompt_tps + " tok/s" : "—"]);
     if (stats.total_tokens != null) {
       rows.push(["词元", String(stats.total_tokens)]);
     }

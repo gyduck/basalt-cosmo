@@ -322,6 +322,22 @@ function baseSnapshot(overrides) {
     textOf(elementsById["mon-mem-foot"]).indexOf("16.0 / 32.0 GiB") >= 0 &&
     textOf(elementsById["mon-disk-foot"]).indexOf("50.0 GiB / 100.0 GiB") >= 0 &&
     textOf(elementsById["mon-power-foot"]).indexOf("累计电量") >= 0);
+  // ---- F7-3: prefill speed on the run page ---------------------------------
+  api.setLastChatStats({ latency_seconds: 1.5, ttft_ms: 12,
+                         decode_tps: 50, prompt_tps: 20,
+                         total_tokens: 5 });
+  api.renderRunStats();
+  var statsText = textOf(elementsById["run-stats"]);
+  check("run stats show the prefill speed beside the decode speed",
+    statsText.indexOf("\u9884\u586b\u5145\u901f\u5ea6") >= 0 &&
+    statsText.indexOf("20 tok/s") >= 0 &&
+    statsText.indexOf("\u89e3\u7801\u901f\u5ea6") >= 0);
+  // Engines that do not report prompt throughput get the placeholder.
+  api.setLastChatStats({ decode_tps: 50 });
+  api.renderRunStats();
+  statsText = textOf(elementsById["run-stats"]);
+  check("a missing prompt_tps renders the placeholder, not a gap",
+    statsText.indexOf("\u9884\u586b\u5145\u901f\u5ea6: \u2014") >= 0);
   if (failures > 0) {
     console.log("CONSOLE-RENDER-FAILED " + failures);
     process.exit(1);

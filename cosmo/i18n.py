@@ -61,6 +61,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "充电": "充電", "市电": "市電",
         "充电中": "充電中", "未充电": "未充電",
         "接通": "接通", "断开": "斷開",
+        # --- F7: prefill speed statistic (run page) ------------------------
+        "预填充速度": "預填充速度",
     },
     "en": {
         "总览": "Overview", "引擎管理": "Engine Management",
@@ -114,6 +116,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "充电": "Charge", "市电": "AC power",
         "充电中": "Charging", "未充电": "Not charging",
         "接通": "Online", "断开": "Offline",
+        # --- F7: prefill speed statistic (run page) ------------------------
+        "预填充速度": "prefill speed",
     },
     "ja": {
         "总览": "概要", "引擎管理": "エンジン管理", "模型管理": "モデル管理",
@@ -166,6 +170,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "充电": "充電", "市电": "市電",
         "充电中": "充電中", "未充电": "未充電",
         "接通": "接続", "断开": "切断",
+        # --- F7: prefill speed statistic (run page) ------------------------
+        "预填充速度": "プリフィル速度",
     },
 }
 
