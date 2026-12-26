@@ -6,6 +6,11 @@
   var PAGES = ["overview", "engines", "models", "run", "chat", "monitor",
     "settings"];
   var pollTimer = null;
+  // Latest settings snapshot, kept in step by every route that reads or
+  // writes them; the customization controllers read their state from here.
+  var currentSettings = {};
+  var cardBoard = null;
+  var accentControl = null;
 
   function $(id) { return document.getElementById(id); }
 
@@ -65,6 +70,7 @@
 
   function pollState() {
     api("GET", "/api/state").then(function (state) {
+      if (state.settings) currentSettings = state.settings;
       renderOverview(state);
       window.COSMO_STATE = state;
       renderEngineState(state);
@@ -167,44 +173,284 @@
   }
 
   // ------------------------------------------------------------- monitor
+  // Nine square cards fed by /api/hw. Metrics the sampler cannot read show
+  // the reason instead of blank (the degradation mode of the fork line);
+  // labels are written as source-language copy so the observer keeps
+  // translating them, and raw values carry data-no-translate.
+  var MONITOR_CARDS = [
+    { id: "cpu", label: "CPU 占用" },
+    { id: "temp", label: "温度" },
+    { id: "mem", label: "内存" },
+    { id: "disk", label: "磁盘" },
+    { id: "gpuload", label: "GPU 负载" },
+    { id: "vram", label: "GPU 显存" },
+    { id: "pcie", label: "PCIe 链路" },
+    { id: "net", label: "网络" },
+    { id: "power", label: "功耗" },
+  ];
   var monitorUnits = "c";
+
+  function cardIdList() {
+    var ids = [];
+    for (var i = 0; i < MONITOR_CARDS.length; i++) ids.push(MONITOR_CARDS[i].id);
+    return ids;
+  }
+
+  function cardLabel(id) {
+    for (var i = 0; i < MONITOR_CARDS.length; i++) {
+      if (MONITOR_CARDS[i].id === id) return MONITOR_CARDS[i].label;
+    }
+    return id;
+  }
+
+  function setSegments(host, parts) {
+    // Rebuild one host from [text, isData] pairs; isData segments are raw
+    // values (numbers, reasons, model names) and stay untranslated.
+    if (!host) return;
+    host.textContent = "";
+    for (var i = 0; i < parts.length; i++) {
+      var span = document.createElement("span");
+      span.textContent = parts[i][0];
+      if (parts[i][1]) span.setAttribute("data-no-translate", "");
+      host.appendChild(span);
+    }
+  }
+
+  function degraded(host, reason) {
+    setSegments(host, [["无数据", false], [": ", true],
+                       [reason || "unknown", true]]);
+  }
+
+  function reasonFor(snap, item) {
+    var list = snap.unavailable || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].item === item) return list[i].reason;
+    }
+    return "unavailable";
+  }
+
+  function fixed(value, digits) {
+    if (value == null || isNaN(Number(value))) return "—";
+    return Number(value).toFixed(digits);
+  }
+
+  function gib(mib) {
+    return mib == null ? "—" : (mib / 1024).toFixed(1);
+  }
+
+  function gigabytes(bytes) {
+    if (bytes == null) return "—";
+    return (bytes / 1073741824).toFixed(1) + " GiB";
+  }
+
+  function gpuListRow(name, valueText) {
+    var row = document.createElement("div");
+    row.className = "mon-gpu-row";
+    var nameSpan = document.createElement("span");
+    nameSpan.className = "mon-gpu-name";
+    nameSpan.setAttribute("data-no-translate", "");
+    nameSpan.textContent = name;
+    var valueSpan = document.createElement("span");
+    valueSpan.setAttribute("data-no-translate", "");
+    valueSpan.textContent = valueText;
+    row.appendChild(nameSpan);
+    row.appendChild(valueSpan);
+    return row;
+  }
+
+  function renderMonitorCards(snap) {
+    var gpus = ((snap.gpu || {}).gpus) || [];
+    var unit = snap.units === "f" ? "°F" : "°C";
+    var i;
+
+    // CPU utilisation
+    var cpu = snap.cpu || {};
+    setSegments($("mon-cpu-meta"),
+      [["核心", false], [" " + String(cpu.count || "?"), true]]);
+    if (cpu.usage_pct == null) {
+      $("mon-cpu-value").textContent = "—";
+      $("mon-cpu-bar").style.width = "0";
+      degraded($("mon-cpu-foot"), cpu.usage_reason);
+    } else {
+      $("mon-cpu-value").textContent = fixed(cpu.usage_pct, 1);
+      $("mon-cpu-bar").style.width = Math.min(100, cpu.usage_pct) + "%";
+      setSegments($("mon-cpu-foot"),
+        [["来源", false], [" " + (cpu.source || "?"), true]]);
+    }
+
+    // Temperature: the GPU reading when present; CPU-side sensors are not
+    // part of this sampler's key set and report themselves as no-data.
+    $("mon-temp-unit").textContent = unit;
+    setSegments($("mon-temp-meta"), [["nvidia-smi", true]]);
+    var gpuTemp = gpus.length ? gpus[0].temperature_c : null;
+    var peaks = snap.peaks || {};
+    if (gpuTemp == null) {
+      $("mon-temp-value").textContent = "—";
+      degraded($("mon-temp-foot"),
+        gpus.length ? "gpu reports no temperature"
+                    : reasonFor(snap, "gpu"));
+    } else {
+      $("mon-temp-value").textContent = fixed(gpuTemp, 1);
+      setSegments($("mon-temp-foot"),
+        [["峰值", false],
+         [" " + fixed(peaks.gpu_temperature_c, 1) + " " + unit, true],
+         [" · ", true],
+         ["CPU 温度", false], [" ", true], ["无数据", false]]);
+    }
+
+    // Memory
+    var memory = snap.memory || {};
+    if (memory.available) {
+      $("mon-mem-value").textContent = fixed(memory.used_pct, 1);
+      $("mon-mem-bar").style.width = Math.min(100, memory.used_pct || 0) + "%";
+      setSegments($("mon-mem-foot"),
+        [[gib(memory.used_mib) + " / " + gib(memory.total_mib) + " GiB", true]]);
+      setSegments($("mon-mem-meta"), [[memory.source || "", true]]);
+    } else {
+      $("mon-mem-value").textContent = "—";
+      $("mon-mem-bar").style.width = "0";
+      degraded($("mon-mem-foot"), memory.reason);
+    }
+
+    // Disk
+    var disk = snap.disk || {};
+    if (disk.available) {
+      $("mon-disk-value").textContent = fixed(disk.used_pct, 1);
+      $("mon-disk-bar").style.width = Math.min(100, disk.used_pct || 0) + "%";
+      setSegments($("mon-disk-foot"),
+        [[gigabytes(disk.used_bytes) + " / " + gigabytes(disk.total_bytes), true]]);
+      setSegments($("mon-disk-meta"), [[disk.source || "", true]]);
+    } else {
+      $("mon-disk-value").textContent = "—";
+      $("mon-disk-bar").style.width = "0";
+      degraded($("mon-disk-foot"), disk.reason);
+    }
+
+    // Per-GPU lists: load, memory, PCIe link
+    var loadHost = $("mon-gpuload-list");
+    var vramHost = $("mon-vram-list");
+    var pcieHost = $("mon-pcie-list");
+    loadHost.textContent = "";
+    vramHost.textContent = "";
+    pcieHost.textContent = "";
+    if (!gpus.length) {
+      var gpuReason = reasonFor(snap, "gpu");
+      degraded($("mon-gpuload-foot"), gpuReason);
+      degraded($("mon-pcie-foot"), gpuReason);
+      setSegments($("mon-gpuload-meta"), [["—", true]]);
+      setSegments($("mon-vram-meta"), [["—", true]]);
+      setSegments($("mon-pcie-meta"), [["—", true]]);
+    } else {
+      var loadMissing = 0;
+      for (i = 0; i < gpus.length; i++) {
+        var gpu = gpus[i];
+        var label = gpu.name || ("gpu " + i);
+        loadHost.appendChild(gpuListRow(label,
+          gpu.utilization_pct == null
+            ? "—" : fixed(gpu.utilization_pct, 0) + "%"));
+        vramHost.appendChild(gpuListRow(label,
+          gpu.memory_used_mib == null || gpu.memory_total_mib == null
+            ? "—" : gib(gpu.memory_used_mib) + " / "
+                    + gib(gpu.memory_total_mib) + " GiB"));
+        pcieHost.appendChild(gpuListRow(label,
+          gpu.pcie_link_gen == null ? "—" : "Gen " + gpu.pcie_link_gen));
+        if (gpu.utilization_pct == null) loadMissing += 1;
+      }
+      setSegments($("mon-gpuload-meta"), [["nvidia-smi", true]]);
+      setSegments($("mon-vram-meta"), [["nvidia-smi", true]]);
+      setSegments($("mon-pcie-meta"), [["nvidia-smi", true]]);
+      setSegments($("mon-gpuload-foot"), loadMissing
+        ? [["无数据", false], [": " + loadMissing, true]] : []);
+      setSegments($("mon-pcie-foot"), []);
+    }
+
+    // Network throughput
+    var net = snap.net || {};
+    if (!net.available) {
+      $("mon-net-value").textContent = "—";
+      degraded($("mon-net-foot"), net.reason);
+    } else if (net.down_mbps == null) {
+      $("mon-net-value").textContent = "—";
+      degraded($("mon-net-foot"), net.rate_reason);
+    } else {
+      $("mon-net-value").textContent = fixed(net.down_mbps, 2);
+      setSegments($("mon-net-meta"),
+        [["↑ ", true], [fixed(net.up_mbps, 2), true], [" MB/s", true]]);
+      setSegments($("mon-net-foot"),
+        [["累计", false],
+         [" ↓ " + gigabytes(net.total_in_bytes)
+          + " · ↑ " + gigabytes(net.total_out_bytes), true]]);
+    }
+
+    // Power: GPU draw totals plus the energy integral; CPU package power
+    // has no source in this key set and reports itself as no-data.
+    var powerTotal = null;
+    for (i = 0; i < gpus.length; i++) {
+      var draw = gpus[i].power_draw_w;
+      if (draw != null) powerTotal = (powerTotal || 0) + Number(draw);
+    }
+    if (powerTotal == null) {
+      $("mon-power-value").textContent = "—";
+      degraded($("mon-power-foot"), reasonFor(snap, "gpu"));
+    } else {
+      $("mon-power-value").textContent = fixed(powerTotal, 1);
+      var kwh = (snap.energy_mwh || 0) / 1000000;
+      setSegments($("mon-power-foot"),
+        [["CPU 功耗", false], [" ", true], ["无数据", false],
+         [" · ", true],
+         ["累计电量", false], [" " + kwh.toFixed(3) + " kWh", true]]);
+      setSegments($("mon-power-meta"), [["nvidia-smi", true]]);
+    }
+  }
 
   function pollMonitor() {
     api("GET", "/api/hw?units=" + monitorUnits).then(function (snap) {
-      var out = $("monitor-out");
-      if (!out) return;
-      var lines = [];
-      var gpus = (snap.gpu || {}).gpus || [];
-      for (var i = 0; i < gpus.length; i++) {
-        var gpu = gpus[i];
-        lines.push((gpu.name || "gpu") + ": " +
-          (gpu.temperature_c == null ? "?" : gpu.temperature_c) +
-          (monitorUnits === "f" ? "F" : "C") + " / " +
-          (gpu.power_draw_w == null ? "?" : gpu.power_draw_w) + "W" +
-          (gpu.memory_used_mib == null ? "" :
-            " / " + gpu.memory_used_mib + "MiB"));
-      }
-      var memory = snap.memory || {};
-      if (memory.available) {
-        lines.push("mem: " + memory.used_mib + "/" + memory.total_mib + " MiB");
-      }
-      var disk = snap.disk || {};
-      if (disk.available) {
-        lines.push("disk: " + disk.used_pct + "%");
-      }
-      var battery = snap.battery || {};
-      if (battery.available) {
-        lines.push("battery: " +
-          (battery.percent == null ? "?" : battery.percent) + "%" +
-          (battery.charging ? " charging" : "") +
-          (battery.ac_line_status === 1 ? " on ac" : " on battery"));
-      }
-      var unavailable = snap.unavailable || [];
-      for (var j = 0; j < unavailable.length; j++) {
-        lines.push(unavailable[j].item + ": " + unavailable[j].reason);
-      }
-      out.textContent = lines.length ? lines.join("\n") : "—";
+      renderMonitorCards(snap);
     }).catch(function () { /* ignore */ });
+  }
+
+  // --------------------------------------------------- card customization
+  function readCustomState() {
+    return {
+      order: (currentSettings.monitor_order || []).slice(),
+      hidden: (currentSettings.monitor_hidden || []).slice(),
+    };
+  }
+
+  function writeCustomState(order, hidden) {
+    return api("POST", "/api/settings",
+      { monitor_order: order, monitor_hidden: hidden })
+      .then(function (result) {
+        if (result && result.settings) currentSettings = result.settings;
+      });
+  }
+
+  function writeAccentColor(color) {
+    return api("POST", "/api/settings", { accent_color: color })
+      .then(function (result) {
+        if (result && result.settings) currentSettings = result.settings;
+      });
+  }
+
+  function setupCustomization() {
+    if (!window.CosmoCardCustomize) return;
+    cardBoard = window.CosmoCardCustomize.createCardBoard({
+      document: document,
+      cardIds: cardIdList(),
+      readState: readCustomState,
+      writeState: writeCustomState,
+      labelFor: cardLabel,
+      panelHost: $("monitor-board"),
+      toggleButton: $("mon-board-toggle"),
+    });
+    cardBoard.activate();
+    accentControl = window.CosmoCardCustomize.createAccentControl({
+      document: document,
+      readColor: function () { return currentSettings.accent_color || ""; },
+      writeColor: writeAccentColor,
+      presets: ["#2563eb", "#0e9f6e", "#7c3aed", "#ea580c", "#db2777"],
+    });
+    accentControl.buildRow($("accent-row"));
   }
 
   function wireMonitor() {
@@ -216,6 +462,7 @@
     if (fahrenheit) fahrenheit.addEventListener("click", function () {
       monitorUnits = "f"; pollMonitor();
     });
+    setupCustomization();
   }
 
   // -------------------------------------------------- run page (parameters)
@@ -585,8 +832,24 @@
     });
   }
 
+  // "auto" follows the system palette; the DOM always carries the resolved
+  // light/dark value so the stylesheets only need those two variants.
+  var systemDarkQuery = window.matchMedia
+    ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+  function resolveTheme(theme) {
+    if (theme === "light" || theme === "dark") return theme;
+    return systemDarkQuery && systemDarkQuery.matches ? "dark" : "light";
+  }
+
   function applyTheme(theme) {
-    document.documentElement.setAttribute("data-theme", theme || "auto");
+    document.documentElement.setAttribute("data-theme", resolveTheme(theme));
+  }
+
+  if (systemDarkQuery && systemDarkQuery.addEventListener) {
+    systemDarkQuery.addEventListener("change", function () {
+      applyTheme(currentSettings.theme);
+    });
   }
 
   function wireSettings() {
@@ -598,7 +861,8 @@
         web_token: $("set-web-token").value,
         autostart: $("set-autostart").checked,
       };
-      api("POST", "/api/settings", changes).then(function () {
+      api("POST", "/api/settings", changes).then(function (result) {
+        if (result && result.settings) currentSettings = result.settings;
         applyTheme(changes.theme);
         applyResolvedLocale(changes.locale);
       });
@@ -685,8 +949,14 @@
     if (window.CosmoI18n) window.CosmoI18n.start();
     api("GET", "/api/settings").then(function (view) {
       var settings = view.settings || {};
+      currentSettings = settings;
       applyTheme(settings.theme);
       applyResolvedLocale(settings.locale || "system");
+      if (accentControl) {
+        accentControl.apply();
+        accentControl.syncPicker();
+      }
+      if (cardBoard) cardBoard.activate();
     });
     wireEngines();
     wireLifecycle();

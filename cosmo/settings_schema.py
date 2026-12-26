@@ -9,6 +9,9 @@ and the guards checked on write.
   * ``protected``        generic settings writes are refused; only engine-side
                          tooling (the engine page / repair tooling) writes
                          these keys.
+  * ``color``            string key that may hold either an empty value (the
+                         theme default) or a six-digit hex triplet such as
+                         ``#2563eb``; nothing else is accepted.
 
 The key set follows CLEANROOM-SPEC.md section 5. Value domains that the spec
 describes only in prose (vision modes, io placement, model sources, theme,
@@ -18,6 +21,7 @@ questions in PROGRESS.md.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -44,11 +48,17 @@ class FieldSpec:
     secret: bool = False
     protected: bool = False
     note: str = ""
+    color: bool = False
 
 
 def _s(name, default="", *, secret=False, protected=False, note="", choices=()):
     return FieldSpec(name, TYPE_STR, default, choices=tuple(choices),
                      secret=secret, protected=protected, note=note)
+
+
+def _c(name, note=""):
+    """String key accepting an empty value or a #rrggbb triplet."""
+    return FieldSpec(name, TYPE_STR, "", note=note, color=True)
 
 
 def _i(name, default, *, lo=None, hi=None, note=""):
@@ -126,6 +136,13 @@ FIELDS: tuple[FieldSpec, ...] = (
        choices=("ask", "minimize", "exit")),
     FieldSpec("window_geometry", TYPE_OBJ, {},
               note="remembered window position and size"),
+    # --- interface customization (button colour, monitor card layout) -----
+    _c("accent_color",
+       note="button colour override; empty means the theme default blue"),
+    FieldSpec("monitor_order", TYPE_STR_LIST, [],
+              note="monitor card order as card ids"),
+    FieldSpec("monitor_hidden", TYPE_STR_LIST, [],
+              note="monitor card ids currently hidden from the page"),
     # --- watchdog and autostart ---------------------------------------------------
     _i("watchdog_seconds", 45, lo=0, hi=86400,
        note="staleness threshold before the watchdog may retire the launcher"),
@@ -160,6 +177,9 @@ def default_map() -> dict:
     return out
 
 
+HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
+
+
 def _check_geometry(value: Any) -> None:
     if not isinstance(value, dict):
         raise SettingsValueError("window_geometry must be an object")
@@ -188,6 +208,9 @@ def validate(name: str, value: Any) -> Any:
         if spec.choices and value not in spec.choices:
             raise SettingsValueError(
                 f"{name} must be one of: {', '.join(spec.choices)}")
+        if spec.color and value and not HEX_COLOR.fullmatch(value):
+            raise SettingsValueError(
+                f"{name} must be empty or a hex colour like #2563eb")
         return value
 
     if spec.type == TYPE_INT:

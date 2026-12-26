@@ -126,12 +126,17 @@ class PowerEnergyAcceptance(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_energy_integral_over_one_hour(self):
-        clock = iter([1000.0, 4600.0])  # one hour apart
+        # The sampler reads the clock for several delta baselines per sample
+        # (utilisation, throughput, energy), so the clock is a stable value
+        # that the test advances between samples: the wall-clock gap between
+        # the two samples is all the energy integral consumes.
+        clock = [1000.0]
         sampler = HardwareSampler(self.app,
                                   run_command=lambda cmd: "\n".join(SMI_ROWS),
-                                  time_fn=lambda: next(clock))
+                                  time_fn=lambda: clock[0])
         first = sampler.sample()
         self.assertEqual(first["energy_mwh"], 0.0)  # baseline only
+        clock[0] = 4600.0  # one hour apart
         second = sampler.sample()
         total_w = 210.0 + 15.5
         self.assertAlmostEqual(second["energy_mwh"], total_w * 1000.0,
@@ -352,6 +357,7 @@ class PackageVerificationAcceptance(unittest.TestCase):
             strings = visible_html_strings()
             whitelist = {"Basalt Cosmo", "auto", "light", "dark", "zh-CN",
                          "zh-TW", "en", "ja", "\u2014", "\u00b0C", "\u00b0F",
+                         "%", "MB/s", "W",
                          "Basalt Cosmo \u2014 MIT License \u2014 行为参考 Hjialiang/basalt-launcher(Apache-2.0),实现独立编写"}
             for locale, table in TRANSLATIONS.items():
                 missing = {s for s in strings - whitelist if s not in table}

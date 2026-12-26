@@ -1,9 +1,11 @@
 """Hardware sampling (spec section 7).
 
-Sensors come from whatever the machine offers: GPU readings through
-nvidia-smi when present, RAM through the Windows memory-status API,
-disk usage through shutil, CPU basics through the stdlib, and battery
-status through the Win32 power-status API. Maintenance answer A6 keeps
+Sensors come from whatever the machine offers: GPU readings (load,
+temperature, power, memory, PCIe link, utilisation) through nvidia-smi
+when present, RAM through the Windows memory-status API, disk usage
+through shutil, CPU utilisation through the Win32 system-times API,
+NIC throughput through the Win32 interface table, and battery status
+through the Win32 power-status API. Maintenance answer A6 keeps
 the battery read optional: a machine without one reports
 reason "no battery" instead of failing. Every reading carries its
 source (firmware/driver/library) and every missing item reports a
@@ -15,6 +17,7 @@ Celsius or Fahrenheit.
 from __future__ import annotations
 
 import ctypes
+import ctypes.wintypes
 import os
 import shutil
 import subprocess
@@ -22,7 +25,8 @@ import time
 from typing import Callable, Optional
 
 NVIDIA_QUERY = ("name,temperature.gpu,power.draw,"
-                "memory.used,memory.total,pcie.link.gen.current")
+                "memory.used,memory.total,pcie.link.gen.current,"
+                "utilization.gpu")
 
 
 def celsius_to_fahrenheit(value: float) -> float:
@@ -33,9 +37,9 @@ def parse_nvidia_smi(csv_text: str) -> list:
     """Parse nvidia-smi --format=csv,noheader,nounits rows.
 
     Expected column order: name, temperature, power draw, memory used,
-    memory total, PCIe link generation. Extra columns are ignored and a
-    short row degrades the missing tail fields to None, so an unknown
-    driver version never crashes the monitor page.
+    memory total, PCIe link generation, utilisation. Extra columns are
+    ignored and a short row degrades the missing tail fields to None, so
+    an unknown driver version never crashes the monitor page.
     """
     gpus = []
     for line in csv_text.splitlines():
@@ -66,6 +70,7 @@ def parse_nvidia_smi(csv_text: str) -> list:
             "memory_used_mib": whole(3),
             "memory_total_mib": whole(4),
             "pcie_link_gen": whole(5),
+            "utilization_pct": whole(6),
         })
     return gpus
 
@@ -75,11 +80,19 @@ class HardwareSampler:
 
     def __init__(self, app, run_command: Optional[Callable] = None,
                  time_fn: Optional[Callable[[], float]] = None,
-                 battery_reader: Optional[Callable[[], dict]] = None):
+                 battery_reader: Optional[Callable[[], dict]] = None,
+                 cpu_times_reader: Optional[Callable] = None,
+                 net_reader: Optional[Callable] = None):
         self.app = app
         self._run = run_command or self._shell
         self._time = time_fn or time.monotonic
         self._read_battery = battery_reader or self._windows_battery
+        self._read_cpu_times = cpu_times_reader or self._windows_cpu_times
+        self._read_net_counters = net_reader or self._windows_net_counters
+        # Delta bookkeeping: utilisation and throughput rates need two
+        # samples; the first one only establishes the baseline.
+        self._cpu_prev: Optional[tuple] = None
+        self._net_prev: Optional[tuple] = None
         self.peaks: dict = {"gpu_temperature_c": None,
                             "gpu_power_w": None, "memory_used_mib": None,
                             "disk_used_pct": None}
@@ -166,8 +179,122 @@ class HardwareSampler:
         else:
             info["load"] = None
             info["reason"] = "load average unavailable on this platform"
+        usage, usage_reason = self._cpu_usage()
+        info["usage_pct"] = usage
+        info["usage_reason"] = usage_reason
         return info
 
+
+    # ------------------------------------------------ cpu utilisation
+    def _windows_cpu_times(self) -> tuple:
+        """One GetSystemTimes poll: (idle, kernel, user) in 100ns units.
+
+        Kernel time counts idle time too, which is what makes the
+        utilisation ratio below computable from two consecutive reads.
+        """
+        if os.name != "nt":
+            raise OSError("system times api is windows-only")
+
+        class FILETIME(ctypes.Structure):
+            _fields_ = [("low", ctypes.c_ulong), ("high", ctypes.c_long)]
+
+        def as_int(ft):
+            return (ft.high << 32) | (ft.low & 0xFFFFFFFF)
+
+        idle, kernel, user = FILETIME(), FILETIME(), FILETIME()
+        if not ctypes.windll.kernel32.GetSystemTimes(
+                ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
+            raise OSError("GetSystemTimes failed")
+        return as_int(idle), as_int(kernel), as_int(user)
+
+    def _cpu_usage(self) -> tuple:
+        """(usage_pct or None, reason or None) from two system-time reads."""
+        try:
+            times = self._read_cpu_times()
+        except (AttributeError, OSError) as exc:
+            return None, "cpu utilisation unavailable: %s" % exc
+        previous = self._cpu_prev
+        self._cpu_prev = (times[0], times[1], times[2], self._time())
+        if previous is None:
+            return None, "cpu utilisation needs a second sample"
+        idle_delta = times[0] - previous[0]
+        busy_delta = (times[1] + times[2]) - (previous[1] + previous[2])
+        if busy_delta <= 0:
+            return None, "cpu utilisation window too short"
+        usage = 100.0 * (1.0 - float(idle_delta) / float(busy_delta))
+        return round(min(max(usage, 0.0), 100.0), 1), None
+
+    # --------------------------------------------------- nic throughput
+    def _windows_net_counters(self) -> tuple:
+        """One GetIfTable poll: summed (received, sent) byte counters."""
+        if os.name != "nt":
+            raise OSError("interface table api is windows-only")
+
+        class IF_ROW(ctypes.Structure):
+            _fields_ = [
+                ("name", ctypes.c_wchar * 257),
+                ("index", ctypes.c_ulong), ("type", ctypes.c_ulong),
+                ("mtu", ctypes.c_ulong), ("speed", ctypes.c_ulong),
+                ("phys_len", ctypes.c_ulong),
+                ("phys_addr", ctypes.c_ubyte * 33),
+                ("admin_status", ctypes.c_ulong),
+                ("oper_status", ctypes.c_ulong),
+                ("last_change", ctypes.c_ulong),
+                ("in_octets", ctypes.c_ulong), ("in_ucast", ctypes.c_ulong),
+                ("in_nucast", ctypes.c_ulong), ("in_discards", ctypes.c_ulong),
+                ("in_errors", ctypes.c_ulong), ("in_unknown", ctypes.c_ulong),
+                ("out_octets", ctypes.c_ulong), ("out_ucast", ctypes.c_ulong),
+                ("out_nucast", ctypes.c_ulong),
+                ("out_discards", ctypes.c_ulong), ("out_errors", ctypes.c_ulong),
+                ("out_qlen", ctypes.c_ulong),
+                ("descr_offset", ctypes.c_ulong), ("descr_index", ctypes.c_ulong),
+                ("name_offset", ctypes.c_ulong), ("name_index", ctypes.c_ulong),
+            ]
+
+        size = ctypes.wintypes.DWORD(512 * 1024)
+        buf = ctypes.create_string_buffer(size.value)
+        code = ctypes.windll.iphlpapi.GetIfTable(buf, ctypes.byref(size), True)
+        if code == 2:                       # ERROR_INSUFFICIENT_BUFFER
+            buf = ctypes.create_string_buffer(size.value)
+            code = ctypes.windll.iphlpapi.GetIfTable(buf, ctypes.byref(size), True)
+        if code != 0:
+            raise OSError("GetIfTable failed with code %d" % code)
+        count = ctypes.cast(buf,
+                            ctypes.POINTER(ctypes.c_ulong)).contents.value
+        rows = ctypes.cast(buf, ctypes.POINTER(IF_ROW))
+        recv = sum(rows[i].in_octets for i in range(count))
+        sent = sum(rows[i].out_octets for i in range(count))
+        return recv, sent
+
+    def _network(self) -> dict:
+        """NIC throughput: cumulative counters plus a delta-based rate.
+
+        Rates need two samples; until then the rate fields stay None and
+        the page shows the reason instead of a fabricated zero.
+        """
+        try:
+            counters = self._read_net_counters()
+        except (AttributeError, OSError) as exc:
+            return {"available": False,
+                    "reason": "network counters unavailable: %s" % exc,
+                    "source": None, "down_mbps": None, "up_mbps": None,
+                    "total_in_bytes": None, "total_out_bytes": None,
+                    "rate_reason": None}
+        previous = self._net_prev
+        now = self._time()
+        self._net_prev = (counters[0], counters[1], now)
+        down = up = None
+        if previous is not None and now - previous[2] > 0.05:
+            span = now - previous[2]
+            down = round(max(counters[0] - previous[0], 0)
+                         / span / 1048576.0, 2)
+            up = round(max(counters[1] - previous[1], 0)
+                       / span / 1048576.0, 2)
+        return {"available": True, "reason": None, "source": "iphlpapi",
+                "down_mbps": down, "up_mbps": up,
+                "total_in_bytes": counters[0], "total_out_bytes": counters[1],
+                "rate_reason": None if down is not None
+                else "network rate needs a second sample"}
 
     # ------------------------------------------------------------ battery
     def _windows_battery(self) -> dict:
@@ -244,6 +371,7 @@ class HardwareSampler:
         memory = self._memory()
         disk = self._disk()
         cpu = self._cpu()
+        network = self._network()
         battery = self._read_battery()
         if units == "f":
             for entry in gpu["gpus"]:
@@ -254,13 +382,13 @@ class HardwareSampler:
         unavailable = []
         for name, reading in (("gpu", gpu), ("memory", memory),
                               ("disk", disk), ("cpu", cpu),
-                              ("battery", battery)):
+                              ("net", network), ("battery", battery)):
             if not reading.get("available"):
                 unavailable.append({"item": name,
                                     "reason": reading.get("reason", "unknown")})
         snapshot = {"units": units if units == "f" else "c", "gpu": gpu,
                     "memory": memory, "disk": disk, "cpu": cpu,
-                    "battery": battery,
+                    "net": network, "battery": battery,
                     "peaks": dict(self.peaks), "unavailable": unavailable}
         snapshot["energy_mwh"] = self.integrate_energy(snapshot)
         return snapshot

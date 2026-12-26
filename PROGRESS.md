@@ -31,6 +31,7 @@
 | F2 | 运行页/对话页功能化 | ✅ 完成 | tests/test_run_chat.py 10 项通过(全量 154 项) |
 | F3 | §13 A6:Win32 电池读取(可选扩展) | ✅ 完成 | tests/test_battery.py 4 项通过(全量 158 项) |
 | F4 | i18n 补强:观察器纯逻辑测试 + /i18n-data.js 一致性 | ✅ 完成 | tests/test_i18n_observer.py 3 项通过 + Node 观察器 harness(全量 161 项) |
+| F5 | 同步 fork 线最新 UI 功能:按钮颜色自定义(accent_color)+ 监测卡片自定义九张卡(monitor_order/monitor_hidden)+ 方形圆角监测卡 | ✅ 完成 | tests/test_ui_customize.py 17 项通过 + Node 卡片自定义 harness(全量 178 项) |
 
 ## 已完成设计决策(规格未明确处,自行定义并记录)
 
@@ -59,6 +60,11 @@
 23. **F2(运行页/对话页)落地细节**:运行页表单字段与 settings 键一一对应并在 change 事件即持久化(max_context/vram_reserve_mib/kv_resident/max_running → POST /api/settings;模型下拉经 /api/models/pick);温度无 schema 键(观察到的键集无此键),作为每请求参数在运行页与对话页间共享。启动/重启/停止按钮回显后端消息并刷新相位;引擎状态行(版本/相位/PID)与实时统计(总延迟/首 token 延迟/解码速度/词元)由 /api/state 轮询与最近一次对话统计渲染,/api/chat 的 stats 增转引擎自报 timings(ttft_ms/decode_tps/prompt_tps)与 usage.total_tokens(容忍缺省与畸形)。对话页整段历史随每轮重发;§4 契约为阻塞式 POST,"流式"在 UI 层实现为对已收到文本的分块渐进渲染;每条回复附延迟元信息,会话汇总条统计轮数/平均延迟/累计词元,另有清空按钮与 Enter 发送。i18n 观察器扩展:rememberSource(动态标签换源后重学源文,相位词等动态值语言往返不残留)与 data-no-translate(对话正文为数据非文案,观察者不译不学源);全部动态 UI 文案以源文写入 DOM 交由观察器就地翻译。UI 新增 /api/heartbeat 心跳(15s 一次,window_open=标签页可见性),补齐看门狗依赖的 UI 存活信号(此前 UI 从未发心跳)。
 24. **F3(电池读取,§13 A6)落地细节**:/api/hw 快照新增 battery 维度,默认读取器调 kernel32.GetSystemPowerStatus(**不在 powrprof**,本机实测);BatteryFlag 含 0x80(无系统电池)时 available=False 且 reason="no battery",不报错;有电池则报 ac_line_status/charging/percent(255=未知→null)。读取器可注入(battery_reader),能量积分维持 GPU 基线不变(A6)。监测页经既有 unavailable 原因行显示 "battery: no battery";有电池时另渲染百分比/充电/电源状态行。
 25. **F4(i18n 补强)落地细节**:i18n.js 重构为可注入工厂 createCosmoI18n(env)(window/document/MutationObserver/NodeFilter 由 env 提供),浏览器路径行为不变(页面仍自动实例化),Node 侧经 module.exports 取工厂。新增 tests/js/observer_harness.js:手写 DOM 桩下跑真实工厂,验证 translate 纯规则(源文恒等/未知词典保持原文/缺条目保持原文)、逐键与 Python translate() 一致、逐键往返稳定、观察器循环守卫(已匹配不动/陈旧值修复)、childList 新文本继续翻译、rememberSource 重学、data-no-translate 旁路。顺带修复既有缺口:translateSubtree 此前只译子树根的 placeholder,现遍历后代元素译全部 placeholder(实测登录框/导入框随语言切换并还原)。Python 侧 tests/test_i18n_observer.py 以 /i18n-data.js 实际输出为夹具驱动 harness,并校验载荷形状与词典一致;node 缺失时自动 skip。测试总数 161(158+3)。
+26. **F5(fork 线 UI 功能同步)落地细节**:规格 §3 新增两项跨页行为(按钮颜色自定义、监测卡片自定义)按 clean-room 独立实现,行为契约对齐 fork 线最新提交(57bb901/cad4b9b 一线)。
+(a) 按钮颜色:settings schema 新增 accent_color(空串或 #rrggbb,HEX_COLOR 校验)、monitor_order/monitor_hidden(str_list)三键;前端 card-customize.js 以可注入工厂提供 createAccentControl(拾色器+预设色板+「主题默认」复位,空值移除 --btn-bg/--btn-line/--btn-bg-hover/--btn-fg 内联覆盖回落主题色板;hover 色 = 自定义色按 0.18 比例向黑收缩)与 createCardBoard(面板行 = 上移/下移/隐藏/显示,orderFrom 归一化保存序、shifted 相邻交换、写队列串行化防互相覆盖);按钮 CSS 变量族亮/暗各自适配(亮 #2563eb/悬停 #1d4ed8,暗 #3b82f6/悬停 #2563eb),theme=auto 经 matchMedia 解析为 light/dark 并随系统变化重应用。
+(b) 监测卡:九张卡(CPU 占用/温度/内存/磁盘/GPU 负载/GPU 显存/PCIe 链路/网络/功耗)统一方形圆角(aspect-ratio 1/1、14px 圆角、四列等宽网格,窄屏降为两列/一列);隐藏经 display:none、排序经 style.order,持久化 monitor_order/monitor_hidden。数据全部取本机 /api/hw,为此扩展采样:CPU 占用=GetSystemTimes 两次读数的 idle/busy 比(首采样带 reason)、NIC 吞吐=GetIfTable 累计计数差分(首采样带 reason)、GPU 负载=nvidia-smi 增列 utilization.gpu;取不到的指标按 fork 降级模式显示「无数据: reason」(CPU 温度/CPU 功耗无传感器来源、首采样等待、nvidia-smi 缺失等)。
+(c) 与 fork 最新形态的一处已知差异:fork 在 38ab33b 后把方形卡改为「行内自适应高度」,本实现按任务与规格 §3 的显式表述保留 aspect-ratio 1/1 方形。
+(d) i18n:新增 28 条源文词条×三语;动态分段文案的标签段必须与词典键完全一致(尾随空格会破坏匹配),间距一律放入 data-no-translate 段。测试总数 178(161+17)。
 
 ## 规格疑问清单(留给规格维护者)
 
@@ -79,4 +85,5 @@
 - 已知留白(非阻塞):外部工具尚无专属 UI 页(仅 API);对话历史不跨页面重载持久(刷新即新会话);/api/chat 为阻塞式中转,引擎侧 SSE 流式转发未做(§4 契约未要求)。
 - 已补齐(原留白):/api/web 独立端点(F1);运行页/对话页功能化(F2,含浏览器端实测:表单持久化、生命周期按钮、多轮对话、延迟元信息、汇总条、三语往返)。
 - 收尾四项(F1–F4)全部完成:161 项测试通过,浏览器端实测覆盖运行页/对话页/监测页/语言往返/占位符翻译。
+- F5(fork 线 UI 功能同步)完成:178 项测试通过;浏览器端实测覆盖九卡渲染与降级 reason、面板隐藏/移序/刷新恢复、accent 预设/复位/亮暗主题适配、四语往返(含面板与脚注标签)。设计决策 26 记录实现细节与对 fork 最新形态的一处已知差异(方形卡 vs 自适应高度)。
 - 每里程碑结束:跑全量测试 → git commit(本地)→ 更新本文件。

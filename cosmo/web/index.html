@@ -112,13 +112,60 @@
 
   <section id="page-monitor" class="page" hidden>
     <h2>监测</h2>
-    <div class="card" id="monitor-grid">
-      <div class="row">
-        <button id="mon-celsius" type="button">°C</button>
-        <button id="mon-fahrenheit" type="button">°F</button>
+    <div class="row" id="monitor-toolbar">
+      <button id="mon-celsius" type="button">°C</button>
+      <button id="mon-fahrenheit" type="button">°F</button>
+      <button id="mon-board-toggle" type="button">自定义卡片</button>
+    </div>
+    <div id="monitor-board" class="monitor-panel" hidden></div>
+    <div id="monitor-grid" class="monitor-grid">
+      <div class="card mon-card" data-mc-card="cpu">
+        <div class="mon-head"><span>CPU 占用</span><span class="mon-meta" id="mon-cpu-meta"></span></div>
+        <div class="mon-value"><b id="mon-cpu-value">—</b><i>%</i></div>
+        <div class="mon-bar"><i id="mon-cpu-bar"></i></div>
+        <div class="mon-foot" id="mon-cpu-foot"></div>
       </div>
-      <p>GPU / CPU / 内存 / 磁盘</p>
-      <pre id="monitor-out" class="log">—</pre>
+      <div class="card mon-card" data-mc-card="temp">
+        <div class="mon-head"><span>温度</span><span class="mon-meta" id="mon-temp-meta"></span></div>
+        <div class="mon-value"><b id="mon-temp-value">—</b><i id="mon-temp-unit">°C</i></div>
+        <div class="mon-foot" id="mon-temp-foot"></div>
+      </div>
+      <div class="card mon-card" data-mc-card="mem">
+        <div class="mon-head"><span>内存</span><span class="mon-meta" id="mon-mem-meta"></span></div>
+        <div class="mon-value"><b id="mon-mem-value">—</b><i>%</i></div>
+        <div class="mon-bar"><i id="mon-mem-bar"></i></div>
+        <div class="mon-foot" id="mon-mem-foot"></div>
+      </div>
+      <div class="card mon-card" data-mc-card="disk">
+        <div class="mon-head"><span>磁盘</span><span class="mon-meta" id="mon-disk-meta"></span></div>
+        <div class="mon-value"><b id="mon-disk-value">—</b><i>%</i></div>
+        <div class="mon-bar"><i id="mon-disk-bar"></i></div>
+        <div class="mon-foot" id="mon-disk-foot"></div>
+      </div>
+      <div class="card mon-card" data-mc-card="gpuload">
+        <div class="mon-head"><span>GPU 负载</span><span class="mon-meta" id="mon-gpuload-meta"></span></div>
+        <div class="mon-list" id="mon-gpuload-list"></div>
+        <div class="mon-foot" id="mon-gpuload-foot"></div>
+      </div>
+      <div class="card mon-card" data-mc-card="vram">
+        <div class="mon-head"><span>GPU 显存</span><span class="mon-meta" id="mon-vram-meta"></span></div>
+        <div class="mon-list" id="mon-vram-list"></div>
+      </div>
+      <div class="card mon-card" data-mc-card="pcie">
+        <div class="mon-head"><span>PCIe 链路</span><span class="mon-meta" id="mon-pcie-meta"></span></div>
+        <div class="mon-list" id="mon-pcie-list"></div>
+        <div class="mon-foot" id="mon-pcie-foot"></div>
+      </div>
+      <div class="card mon-card" data-mc-card="net">
+        <div class="mon-head"><span>网络</span><span class="mon-meta" id="mon-net-meta"></span></div>
+        <div class="mon-value"><b id="mon-net-value">—</b><i>MB/s</i></div>
+        <div class="mon-foot" id="mon-net-foot"></div>
+      </div>
+      <div class="card mon-card" data-mc-card="power">
+        <div class="mon-head"><span>功耗</span><span class="mon-meta" id="mon-power-meta"></span></div>
+        <div class="mon-value"><b id="mon-power-value">—</b><i>W</i></div>
+        <div class="mon-foot" id="mon-power-foot"></div>
+      </div>
     </div>
   </section>
 
@@ -138,6 +185,7 @@
         <option value="en">en</option>
         <option value="ja">ja</option>
       </select></label>
+      <div id="accent-row" class="accent-row"></div>
       <h3>局域网访问</h3>
       <label><span>局域网访问</span><input id="set-web-lan" type="checkbox"></label>
       <label><span>访问码</span><input id="set-web-token" type="text"></label>
@@ -161,6 +209,7 @@
 <footer id="about">Basalt Cosmo — MIT License — 行为参考 Hjialiang/basalt-launcher(Apache-2.0),实现独立编写</footer>
 <script src="i18n-data.js"></script>
 <script src="i18n.js"></script>
+<script src="card-customize.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

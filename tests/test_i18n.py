@@ -27,7 +27,7 @@ WEB_DIR = os.path.join(os.path.dirname(os.path.dirname(
 # Technical strings that intentionally stay untranslated: brand, theme and
 # locale identifiers are standard tags, not prose.
 WHITELIST = {"Basalt Cosmo", "auto", "light", "dark", "zh-CN", "zh-TW",
-             "en", "ja", "\u2014", "\u00b0C", "\u00b0F", "",
+             "en", "ja", "\u2014", "\u00b0C", "\u00b0F", "%", "MB/s", "W", "",
              "Basalt Cosmo \u2014 MIT License \u2014 行为参考 Hjialiang/basalt-launcher(Apache-2.0),实现独立编写"}
 
 
