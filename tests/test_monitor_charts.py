@@ -85,6 +85,29 @@ class PageWiringTests(unittest.TestCase):
         self.assertIn("height", chart.group(1))
         self.assertIn("--chart-1", css)
 
+    def test_f8_pin_no_fixed_ratio_or_uniform_row_height(self):
+        # F8: the grid keeps every card at its own content height -- no
+        # aspect ratio anywhere in the monitor rules, no fixed card height,
+        # and align-items: start defeats the grid's row-stretch uniformity.
+        css = read_web("style.css")
+        self.assertNotIn("aspect-ratio", css)
+        grid = re.search(r"\.monitor-grid \{([^}]*)\}", css)
+        card = re.search(r"\.mon-card \{([^}]*)\}", css)
+        self.assertTrue(grid and card)
+        self.assertIn("align-items: start", grid.group(1))
+        self.assertNotIn("height", card.group(1))
+
+    def test_f8_pin_all_ten_cards_live_in_the_adaptive_grid(self):
+        # The adaptive layout applies to all ten cards, the battery card
+        # included (its hardware gate only controls display, not layout).
+        html = read_web("index.html")
+        grid = html[html.index('id="monitor-grid"'):]
+        grid = grid[:grid.index("</section>")]
+        cards = re.findall(
+            r'<div class="card mon-card" data-mc-card="([a-z]+)"', grid)
+        self.assertEqual(sorted(cards),
+                         sorted(CARD_IDS + ["battery"]))
+
 
 class MonitorChartsNodeTests(unittest.TestCase):
     def test_rolling_placeholder_and_injection_logic_under_node(self):

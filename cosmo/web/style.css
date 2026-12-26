@@ -94,13 +94,14 @@ label span { color: var(--dim); min-width: 90px; }
 .chat-status { color: var(--dim); font-size: 12px; font-style: italic; }
 .chat-error { color: #e05c5c; font-size: 12px; }
 
-/* Monitor page: nine equal-width cards with inline adaptive height -- the
-   height follows each card's content while the equal-width grid and the
-   radius stay. The board panel re-orders and hides them through inline
-   order/display values set by the controller. */
+/* Monitor page: ten equal-width cards whose heights follow their own
+   content (spec section 3, F8): no fixed ratio and no uniform row height --
+   align-items: start keeps every card at its content height inside the
+   equal-width grid, and the radius stays. The board controller re-orders
+   and hides them through inline order/display values. */
 .monitor-grid {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px; margin-bottom: 12px;
+  align-items: start; gap: 14px; margin-bottom: 12px;
 }
 @media (max-width: 1100px) {
   .monitor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -135,8 +136,9 @@ label span { color: var(--dim); min-width: 90px; }
   line-height: 1.6; word-break: break-word;
 }
 /* Sparkline: every card ends in a fixed-height canvas rendering its sampling
-   history. The auto margin sinks the chart to the card bottom when the row
-   stretches the card beyond its content height. */
+   history. Under the F8 content-sized layout the auto margin is a no-op
+   guard: it would sink the chart to the card bottom if a card ever
+   stretched beyond its content height. */
 .mon-chart {
   display: block; width: 100%; height: 56px; margin-top: auto;
 }
