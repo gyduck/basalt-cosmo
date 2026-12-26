@@ -67,6 +67,16 @@
     if (models.length) {
       $("ov-model").textContent = models[0].name;
     }
+    // The hardware card is live: the machine block of /api/state fills it
+    // (spec section 3 gap entry); missing fields degrade to the dash.
+    var machine = state.machine || {};
+    $("hw-os").textContent = machine.os
+      ? (machine.os + (machine.os_release ? " " + machine.os_release : ""))
+      : "—";
+    $("hw-arch").textContent = machine.arch || "—";
+    $("hw-python").textContent = machine.python || "—";
+    $("hw-cpus").textContent = machine.cpus == null
+      ? "—" : String(machine.cpus);
   }
 
   function pollState() {

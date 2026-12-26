@@ -63,6 +63,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "接通": "接通", "断开": "斷開",
         # --- F7: prefill speed statistic (run page) ------------------------
         "预填充速度": "預填充速度",
+        # --- F7: overview hardware card (machine block labels) -------------
+        "系统": "系統", "架构": "架構",
+        "Python": "Python", "CPU 核心": "CPU 核心",
     },
     "en": {
         "总览": "Overview", "引擎管理": "Engine Management",
@@ -118,6 +121,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "接通": "Online", "断开": "Offline",
         # --- F7: prefill speed statistic (run page) ------------------------
         "预填充速度": "prefill speed",
+        # --- F7: overview hardware card (machine block labels) -------------
+        "系统": "System", "架构": "Architecture",
+        "Python": "Python", "CPU 核心": "CPU cores",
     },
     "ja": {
         "总览": "概要", "引擎管理": "エンジン管理", "模型管理": "モデル管理",
@@ -172,6 +178,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "接通": "接続", "断开": "切断",
         # --- F7: prefill speed statistic (run page) ------------------------
         "预填充速度": "プリフィル速度",
+        # --- F7: overview hardware card (machine block labels) -------------
+        "系统": "システム", "架构": "アーキテクチャ",
+        "Python": "Python", "CPU 核心": "CPUコア",
     },
 }
 

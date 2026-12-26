@@ -45,6 +45,8 @@ main { padding: 16px; max-width: 960px; margin: 0 auto; }
 }
 .card dl { display: grid; grid-template-columns: 80px 1fr; gap: 4px 10px; margin: 0 0 10px; }
 .card dt { color: var(--dim); } .card dd { margin: 0; }
+/* Overview hardware card: the coverage caption under the live machine rows. */
+#overview-hw p { color: var(--dim); font-size: 12px; margin: 6px 0 0; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 button {
   background: var(--btn-bg); color: var(--btn-fg);

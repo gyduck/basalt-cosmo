@@ -90,6 +90,28 @@ class PrefillSpeedTests(unittest.TestCase):
         self.assertIn("预填充速度", app_js)
         self.assertIn("stats.prompt_tps != null", app_js)
 
+class OverviewHardwareCardTests(unittest.TestCase):
+    def test_machine_labels_are_keyed_in_every_locale(self):
+        for source in ("系统", "架构", "Python", "CPU 核心"):
+            for locale, table in TRANSLATIONS.items():
+                self.assertIn(source, table,
+                              "%s missing %r" % (locale, source))
+                self.assertEqual(roundtrip(source, locale), source)
+
+    def test_dead_key_revived_and_placeholder_replaced(self):
+        html = read_web("index.html")
+        # the audit dead key now ships; the static placeholder is gone
+        self.assertIn("GPU / CPU / 内存 / 磁盘", html)
+        self.assertNotIn("GPU / CPU / 内存 / 显存", html)
+        for element_id in ("hw-os", "hw-arch", "hw-python", "hw-cpus"):
+            self.assertIn('id="%s"' % element_id, html)
+
+    def test_controller_fills_the_card_from_the_machine_block(self):
+        app_js = read_web("app.js")
+        for marker in ("state.machine", "hw-os", "hw-arch",
+                       "hw-python", "hw-cpus"):
+            self.assertIn(marker, app_js)
+
 class ConsoleRenderNodeTests(unittest.TestCase):
     def test_controller_render_logic_under_node(self):
         if not NODE:

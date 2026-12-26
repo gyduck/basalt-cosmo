@@ -338,6 +338,31 @@ function baseSnapshot(overrides) {
   statsText = textOf(elementsById["run-stats"]);
   check("a missing prompt_tps renders the placeholder, not a gap",
     statsText.indexOf("\u9884\u586b\u5145\u901f\u5ea6: \u2014") >= 0);
+  // ---- F7-4: the overview hardware card is live ----------------------------
+  api.renderOverview({
+    engine: { version: "1.2.3", phase: "loaded" },
+    settings: {},
+    models: [],
+    machine: { os: "Windows", os_release: "11", arch: "AMD64",
+               python: "3.13.1", cpus: 16 },
+  });
+  check("overview hardware card renders the machine block",
+    elementsById["hw-os"].textContent === "Windows 11" &&
+    elementsById["hw-arch"].textContent === "AMD64" &&
+    elementsById["hw-python"].textContent === "3.13.1" &&
+    elementsById["hw-cpus"].textContent === "16");
+  // Missing machine fields degrade to the dash placeholder.
+  api.renderOverview({ engine: {}, settings: {}, models: [],
+                       machine: {} });
+  check("missing machine fields degrade to dashes",
+    elementsById["hw-os"].textContent === "\u2014" &&
+    elementsById["hw-arch"].textContent === "\u2014" &&
+    elementsById["hw-python"].textContent === "\u2014" &&
+    elementsById["hw-cpus"].textContent === "\u2014");
+  // The audit's dead dictionary key is revived in the shipped page.
+  check("the revived dead key ships and the placeholder is gone",
+    html.indexOf("GPU / CPU / \u5185\u5b58 / \u78c1\u76d8") >= 0 &&
+    html.indexOf("GPU / CPU / \u5185\u5b58 / \u663e\u5b58") < 0);
   if (failures > 0) {
     console.log("CONSOLE-RENDER-FAILED " + failures);
     process.exit(1);
