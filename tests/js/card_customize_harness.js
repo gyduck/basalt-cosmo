@@ -451,6 +451,79 @@ function hideButtonsOf(cardEl) {
   check("a drop that changes nothing persists nothing",
     dragWrites.length === writesBefore);
 
+  // ---- bottom drawer for hidden cards (F8) ----------------------------------
+  // A dedicated board controls its own persisted hidden list; the drawer
+  // must appear only while a user-hidden card exists, collect user-hidden
+  // cards only (never the hardware-managed one), ignore the edit-mode
+  // toggle, and restore cards on click.
+  const drawerCards = {};
+  ["alpha", "beta", "gamma"].forEach(function (id) {
+    const card = makeElement("div");
+    card.setAttribute("data-mc-card", id);
+    drawerCards[id] = card;
+  });
+  const drawerDoc = {
+    documentElement: makeElement("html"),
+    createElement: makeElement,
+    querySelector(selector) {
+      const match = /^\[data-mc-card="(.+)"\]$/.exec(selector);
+      if (!match) throw new Error("unsupported selector " + selector);
+      return drawerCards[match[1]] || null;
+    },
+  };
+  let drawerSaved = { order: [], hidden: [] };
+  const drawerHostEl = makeElement("div");
+  const drawerListEl = makeElement("div");
+  const drawerBoard = mod.createCardBoard({
+    document: drawerDoc,
+    cardIds: ["alpha", "beta", "gamma"],
+    readState() {
+      return { order: drawerSaved.order.slice(), hidden: drawerSaved.hidden.slice() };
+    },
+    writeState(order, hidden) {
+      drawerSaved = { order: order.slice(), hidden: hidden.slice() };
+      return Promise.resolve();
+    },
+    labelFor(id) { return "name-" + id; },
+    panelHost: makeElement("div"),
+    toggleButton: makeElement("button"),
+    gridHost: makeElement("div"),
+    drawerHost: drawerHostEl,
+    drawerListHost: drawerListEl,
+    hardwareManaged(id) { return id === "beta"; },
+  });
+  drawerBoard.activate();
+  check("drawer is absent while nothing is hidden",
+    drawerHostEl.hidden === true && drawerListEl.children.length === 0);
+  await drawerBoard.setCardHidden("alpha", true);
+  check("hiding a card fills the drawer with name plus restore button",
+    drawerHostEl.hidden === false && drawerListEl.children.length === 1 &&
+    drawerListEl.children[0].children[0].textContent === "name-alpha" &&
+    drawerListEl.children[0].children[1].textContent === "\u8fd8\u539f" &&
+    drawerListEl.children[0].children[1].getAttribute("title") ===
+      "\u8fd8\u539f\u6b64\u5361\u7247");
+  // The edit-mode toggle never changes drawer visibility.
+  drawerBoard.setEditOpen(true);
+  check("opening edit mode leaves the drawer visible",
+    drawerHostEl.hidden === false);
+  drawerBoard.setEditOpen(false);
+  check("closing edit mode leaves the drawer visible",
+    drawerHostEl.hidden === false);
+  // The restore click removes the card from the hidden list and shows it.
+  drawerListEl.children[0].children[1].dispatch("click");
+  await sleep(30);
+  check("restore removes the card from monitor_hidden",
+    JSON.stringify(drawerSaved.hidden) === JSON.stringify([]));
+  check("the restored card reappears and the drawer empties away",
+    drawerCards["alpha"].style.store.display === "" &&
+    drawerHostEl.hidden === true && drawerListEl.children.length === 0);
+  // Hardware-managed cards are never collected by the drawer.
+  await drawerBoard.setCardHidden("beta", true);
+  await drawerBoard.setCardHidden("gamma", true);
+  check("the drawer collects user-hidden cards only",
+    drawerListEl.children.length === 1 &&
+    drawerListEl.children[0].children[0].textContent === "name-gamma");
+
   // ---- accent control ------------------------------------------------------
   check("shade removes the requested fraction of every channel",
     mod.shadeTowardBlack("#ffffff", 0.18) === "#d1d1d1" &&

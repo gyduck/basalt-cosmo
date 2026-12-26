@@ -650,6 +650,8 @@
       panelHost: $("monitor-board"),
       toggleButton: $("mon-board-toggle"),
       gridHost: $("monitor-grid"),
+      drawerHost: $("monitor-drawer"),
+      drawerListHost: $("monitor-drawer-list"),
     });
     cardBoard.activate();
     accentControl = window.CosmoCardCustomize.createAccentControl({

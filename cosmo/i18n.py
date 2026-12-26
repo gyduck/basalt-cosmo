@@ -69,7 +69,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         # --- F8: card customisation = edit mode -----------------------------
         "完成编辑": "完成編輯",
         "编辑模式：长按卡片可拖拽排序，点 × 隐藏；隐藏的卡片在底部抽屉还原。":
-            "編輯模式：長按卡片可拖曳排序，點 × 隱藏；隱藏的卡片在底部抽屜還原。",
+           "編輯模式：長按卡片可拖曳排序，點 × 隱藏；隱藏的卡片在底部抽屜還原。",
+        # --- F8: bottom drawer for hidden cards -------------------------------
+        "隐藏卡片": "隱藏卡片", "还原": "還原", "还原此卡片": "還原此卡片",
     },
     "en": {
         "总览": "Overview", "引擎管理": "Engine Management",
@@ -131,7 +133,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         # --- F8: card customisation = edit mode -----------------------------
         "完成编辑": "Done editing",
         "编辑模式：长按卡片可拖拽排序，点 × 隐藏；隐藏的卡片在底部抽屉还原。":
-            "Edit mode: hold a card to drag-reorder, tap × to hide; hidden cards are restored from the bottom drawer.",
+           "Edit mode: hold a card to drag-reorder, tap × to hide; hidden cards are restored from the bottom drawer.",
+        # --- F8: bottom drawer for hidden cards -------------------------------
+        "隐藏卡片": "Hidden cards", "还原": "Restore",
+        "还原此卡片": "Restore this card",
     },
     "ja": {
         "总览": "概要", "引擎管理": "エンジン管理", "模型管理": "モデル管理",
@@ -192,7 +197,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         # --- F8: card customisation = edit mode -----------------------------
         "完成编辑": "編集を終了",
         "编辑模式：长按卡片可拖拽排序，点 × 隐藏；隐藏的卡片在底部抽屉还原。":
-            "編集モード：カードを長押しでドラッグ並び替え、× で非表示に；非表示のカードは下部ドロワーから復元します。",
+           "編集モード：カードを長押しでドラッグ並び替え、× で非表示に；非表示のカードは下部ドロワーから復元します。",
+        # --- F8: bottom drawer for hidden cards -------------------------------
+        "隐藏卡片": "非表示のカード", "还原": "復元", "还原此卡片": "このカードを復元",
     },
 }
 

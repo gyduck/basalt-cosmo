@@ -45,6 +45,8 @@ function createCardBoard(env) {
   var panelHost = env.panelHost || null;     // edit-mode explanation bar
   var toggleButton = env.toggleButton || null;
   var gridHost = env.gridHost || null;       // carries the is-editing class
+  var drawerHost = env.drawerHost || null;   // bottom drawer for hidden cards
+  var drawerListHost = env.drawerListHost || null;
   var conditionFor = env.conditionFor || null; // (id) -> bool, hardware gate
   var hardwareManaged = env.hardwareManaged || null; // (id) -> bool
   var cardRect = env.cardRect || null;   // (id) -> {left,top,width,height} | null
@@ -133,6 +135,7 @@ function createCardBoard(env) {
     applyLayout();
     renderHint();
     paintHideButtons();
+    renderDrawer();
   }
 
   function cardElement(id) {
@@ -187,6 +190,59 @@ function createCardBoard(env) {
     for (var i = 0; i < cardIds.length; i++) {
       if (isManaged(cardIds[i])) continue;
       ensureHideButton(cardIds[i]);
+    }
+  }
+
+  // ---- bottom drawer for hidden cards (F8) ---------------------------------
+  // Cards the user hides wait in a drawer at the bottom of the monitor page:
+  // one list item per hidden card (card name + restore button). The drawer
+  // is absent entirely when nothing is hidden, and toggling edit mode never
+  // changes that visibility -- only the persisted hidden list does. Hardware-
+  // managed cards are never collected: their visibility follows the hardware.
+  var RESTORE_TEXT = "\u8fd8\u539f";              // 还原
+  var RESTORE_TITLE = "\u8fd8\u539f\u6b64\u5361\u7247";  // 还原此卡片
+
+  function drawerItems() {
+    // Hidden cards in effective order; hardware-managed cards are excluded.
+    var state = readState() || {};
+    var order = orderFrom(state.order);
+    var hidden = state.hidden || [];
+    var items = [];
+    for (var i = 0; i < order.length; i++) {
+      if (hidden.indexOf(order[i]) >= 0 && !isManaged(order[i])) {
+        items.push(order[i]);
+      }
+    }
+    return items;
+  }
+
+  function renderDrawer() {
+    if (!drawerHost) return;
+    var items = drawerItems();
+    if (drawerHost.hidden !== undefined) {
+      drawerHost.hidden = items.length === 0;
+    }
+    if (!drawerListHost) return;
+    drawerListHost.textContent = "";
+    for (var i = 0; i < items.length; i++) {
+      (function (id) {
+        var item = doc.createElement("div");
+        item.className = "monitor-drawer-item";
+        var name = doc.createElement("span");
+        name.className = "monitor-drawer-name";
+        name.textContent = labelFor(id);
+        item.appendChild(name);
+        var button = doc.createElement("button");
+        button.type = "button";
+        button.className = "monitor-drawer-btn";
+        button.textContent = RESTORE_TEXT;
+        button.setAttribute("title", RESTORE_TITLE);
+        button.addEventListener("click", function () {
+          setCardHidden(id, false);
+        });
+        item.appendChild(button);
+        drawerListHost.appendChild(item);
+      })(items[i]);
     }
   }
 
@@ -458,6 +514,8 @@ function createCardBoard(env) {
     renderHint: renderHint,
     paintHideButtons: paintHideButtons,
     setCardHidden: setCardHidden,
+    drawerItems: drawerItems,
+    renderDrawer: renderDrawer,
     setEditOpen: setEditOpen,
     bindToggle: bindToggle,
     bindDragInput: bindDragInput,

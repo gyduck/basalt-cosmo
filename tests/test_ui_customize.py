@@ -328,5 +328,52 @@ class DragReorderStructureTests(unittest.TestCase):
         self.assertIn("commit(function (currentOrder, hidden)", js)
         self.assertIn("dropOrder(currentOrder, id, index)", js)
 
+
+
+class DrawerStructureTests(unittest.TestCase):
+    """F8 (spec section 3): hidden cards wait in a bottom drawer with a
+    restore button; the drawer appears only while something is hidden and the
+    edit-mode toggle never changes its visibility."""
+
+    def test_drawer_lives_at_the_bottom_of_the_monitor_page(self):
+        html = read_web("index.html")
+        self.assertIn('id="monitor-drawer"', html)
+        self.assertIn('id="monitor-drawer-list"', html)
+        self.assertIn(">隐藏卡片</div>", html)
+        # the drawer sits after the card grid, inside the monitor section
+        grid_at = html.index('id="monitor-grid"')
+        drawer_at = html.index('id="monitor-drawer"')
+        section_end = html.index("</section>", drawer_at)
+        self.assertGreater(drawer_at, grid_at)
+        self.assertLess(drawer_at, section_end)
+
+    def test_drawer_is_sticky_and_selfcontained_when_empty(self):
+        css = read_web("style.css")
+        drawer = re.search(r"\.monitor-drawer \{([^}]*)\}", css)
+        self.assertTrue(drawer)
+        self.assertIn("position: sticky", drawer.group(1))
+        self.assertIn("bottom:", drawer.group(1))
+        # the shipped markup starts hidden; JS flips it only with content
+        html = read_web("index.html")
+        self.assertIn('<div id="monitor-drawer" class="monitor-drawer" hidden>',
+                      html)
+
+    def test_controller_wires_the_drawer_and_excludes_managed_cards(self):
+        app_js = read_web("app.js")
+        self.assertIn('drawerHost: $("monitor-drawer")', app_js)
+        self.assertIn('drawerListHost: $("monitor-drawer-list")', app_js)
+        js = read_web("card-customize.js")
+        self.assertIn("drawerItems", js)
+        self.assertIn("renderDrawer", js)
+        # the drawer visibility follows the hidden list, not the edit mode
+        self.assertIn("drawerHost.hidden = items.length === 0;", js)
+
+    def test_drawer_copy_is_keyed_in_every_locale(self):
+        for source in ("隐藏卡片", "还原", "还原此卡片"):
+            for locale, table in TRANSLATIONS.items():
+                self.assertIn(source, table,
+                              "%s missing %r" % (locale, source))
+                self.assertEqual(roundtrip(source, locale), source)
+
 if __name__ == "__main__":
     unittest.main()
