@@ -11,7 +11,7 @@
 | M1 | 配置 schema + JSON 存储 + 校验(类型/枚举/边界/保护键/脱敏/损坏恢复) | ✅ 完成 | tests/test_settings.py 21 项通过 |
 | M2 | HTTP 服务 + 核心 API(/api/state、/api/settings、/api/heartbeat、/api/session)+ 静态资源服务 | ✅ 完成 | tests/test_api.py 21 项通过(全量 42 项) |
 | M3 | 引擎生命周期(spawn/stop/restart、相位)+ 看门狗 + 引擎版本解析(含发布后缀) | ✅ 完成 | tests/test_engine.py 17 项通过(全量 59 项) |
-| M4 | 引擎管理 API(list/check/activate/remove/repair/import/reveal)+ 缺环境自动修复 | ⏳ 未开始 | — |
+| M4 | 引擎管理 API(list/check/activate/remove/repair/import/reveal)+ 缺环境自动修复 | ✅ 完成 | tests/test_engine_manage.py 21 项通过(全量 80 项) |
 | M5 | Web UI 七页骨架 + i18n 机制(四语+跟随系统+往返稳定) | ⏳ 未开始 | — |
 | M6 | 模型/对话/监测 API 与页面 | ⏳ 未开始 | — |
 | M7 | 验收测试套件(镜像规格 §9) | ⏳ 未开始 | — |
@@ -32,6 +32,8 @@
 12. **看门狗与零心跳**:从未收到心跳时视为存活(控制台可能尚未打开);首次心跳后才开始计算陈旧度。watchdog_seconds=0 亦禁用看门狗。
 13. **引擎 spawn 约定(M3 固化)**:命令 = [解释器?, 引擎路径, `--host <host>`, `--port <port>`] + shlex 拆分 extra_args;cwd=版本目录;就绪判据=引擎端口 TCP 可连(轮询 0.25s,默认 60s 超时);早亡/超时→error;start 前置检查:模型存在(auto_model 路径存在,或 models_dirs 下至少一个包目录)、端口空闲;重复 start 返回 409 冲突。API:POST /api/engine/start|stop|restart。
 14. **模型存在性判据**:auto_model 非空时以其路径存在为准;否则以 models_dirs 扫描到至少一个模型包目录为准。
+15. **M4 落地细节**:已安装版本=engine_root 目录扫描(版本名解析)+ data/engines.json 注册表(本地 zip 导入)二者合并;has_venv=版本目录内 venv 解释器存在;environment_ok=engine.py 需可用解释器(配置值或版本内 venv),engine.exe 自足。activate 冲突(引擎运行中)返回 409;目标缺环境时后台启动修复(创建版本内 venv 并把 python 指向它)。import 的 zip 文件名主干必须是版本名。reveal 在 Windows 用 os.startfile。GET/POST /api/fix/run|status 为整机一键修复任务(python 环境/引擎目录/模型目录三步检查+自动修复),状态落盘 data/fix_status.json。
+16. **内置候选源(A2)**:BUILTIN_SOURCES 首项为本项目自有源 `https://tephra-project.github.io/engines/manifest.json`(manifest 形态 {latest,url});其余留空由用户填。engine_repo 为 owner/repo 时按 GitHub releases/latest 解析。已写入 README。
 
 ## 规格疑问清单(留给规格维护者)
 
@@ -46,6 +48,6 @@
 
 ## 下一会话接续点
 
-- M2/M3 已完成:webserver.py / api.py / session.py / app.py / __main__.py / engine_versions.py / engine_control.py / watchdog.py 落地,59 项测试通过,已提交。
-- M4 计划:`tephra/engine_manage.py`(list/check/activate/remove/import/reveal/repair)+ 缺环境自动修复 + 下载状态机(进度/取消)+ /api/engines* 路由与测试;候选源列表按 A2 定义并写入 README。
+- M2/M3/M4 已完成:80 项测试通过,已提交。核心 API + 静态服务 + 引擎生命周期/看门狗 + 引擎管理/自动修复齐备。
+- M5 计划:`tephra/web/` 七页骨架(概览/引擎管理/模型管理/运行/对话测试/监测/设置)+ i18n 机制(四语字典 + DOM 观察器就地替换 + 跟随系统 + 往返稳定,§8)+ 相应测试(i18n 往返稳定性可用无头 DOM 模拟或纯字符串级验证)。
 - 每里程碑结束:跑全量测试 → git commit(本地)→ 更新本文件。

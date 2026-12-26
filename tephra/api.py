@@ -47,6 +47,18 @@ class CoreApi:
         service.route("POST", "/api/engine/start", self.engine_start)
         service.route("POST", "/api/engine/stop", self.engine_stop)
         service.route("POST", "/api/engine/restart", self.engine_restart)
+        service.route("GET", "/api/engines", self.engines_list)
+        service.route("POST", "/api/engines/check", self.engines_check)
+        service.route("POST", "/api/engines/download", self.engines_download)
+        service.route("POST", "/api/engines/download/status", self.download_status)
+        service.route("POST", "/api/engines/download/cancel", self.download_cancel)
+        service.route("POST", "/api/engines/activate", self.engines_activate)
+        service.route("POST", "/api/engines/remove", self.engines_remove)
+        service.route("POST", "/api/engines/import", self.engines_import)
+        service.route("POST", "/api/engines/reveal", self.engines_reveal)
+        service.route("POST", "/api/engines/repair", self.engines_repair)
+        service.route("POST", "/api/fix/run", self.fix_run)
+        service.route("GET", "/api/fix/status", self.fix_status)
 
     # ----------------------------------------------------------- /api/state
     def get_state(self, request):
@@ -100,6 +112,63 @@ class CoreApi:
         app = self.app
         app.note_heartbeat(body.get("window_open"))
         return 200, {"ok": True, "mode": app.service_mode}
+
+    # ------------------------------------------------------- /api/engines/*
+    def engines_list(self, request):
+        return 200, self.app.engines.list_versions()
+
+    def engines_check(self, request):
+        return 200, self.app.engines.check()
+
+    def engines_download(self, request):
+        body = request.json()
+        result = self.app.engines.start_download(body.get("version"))
+        return (200 if result.get("ok") else 409), result
+
+    def download_status(self, request):
+        job = self.app.engines.download
+        return 200, job.snapshot() if job is not None else {"state": "none"}
+
+    def download_cancel(self, request):
+        result = self.app.engines.cancel_download()
+        return (200 if result.get("ok") else 409), result
+
+    def engines_activate(self, request):
+        body = request.json()
+        result = self.app.engines.activate(str(body.get("path", "")))
+        return (200 if result.get("ok") else 409), result
+
+    def engines_remove(self, request):
+        body = request.json()
+        result = self.app.engines.remove(
+            str(body.get("path", "")), bool(body.get("delete_files", False)))
+        return (200 if result.get("ok") else 404), result
+
+    def engines_import(self, request):
+        body = request.json()
+        result = self.app.engines.import_zip(str(body.get("zip", "")))
+        return (200 if result.get("ok") else 400), result
+
+    def engines_reveal(self, request):
+        body = request.json()
+        result = self.app.engines.reveal(str(body.get("path", "")))
+        return (200 if result.get("ok") else 404), result
+
+    def engines_repair(self, request):
+        body = request.json()
+        path = str(body.get("path", ""))
+        manager = self.app.engines
+        started = manager.start_repair(path)
+        return 200, {"ok": True, "repair_started": started,
+                     "status": manager.repair_status(path)}
+
+    # ----------------------------------------------------------- /api/fix/*
+    def fix_run(self, request):
+        result = self.app.fixes.run()
+        return (200 if result.get("ok") else 409), result
+
+    def fix_status(self, request):
+        return 200, self.app.fixes.snapshot()
 
     # ------------------------------------------------------- /api/engine/*
     def engine_start(self, request):

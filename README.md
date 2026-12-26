@@ -13,6 +13,20 @@ directory next to the launcher (`data/` by default).
 - Behavior reference: Hjialiang/basalt-launcher (Apache-2.0); this codebase is
   an independent clean-room implementation driven solely by CLEANROOM-SPEC.md.
 
+## Update sources
+
+When the `engine_repo` setting is empty (the factory default), Tephra uses
+the built-in candidate list defined in `tephra/engine_manage.py`
+(`BUILTIN_SOURCES`):
+
+1. **Tephra project update source** — `https://tephra-project.github.io/engines/manifest.json`
+   (this project's own manifest endpoint; expects `{"latest": "<version>", "url": "<zip url>"}`).
+2. (reserved) — left for the user to fill in.
+
+A non-empty `engine_repo` overrides the list; a `owner/repo` slug is read as
+a GitHub release source, anything else as a manifest URL. The source list is
+a project-autonomous decision recorded per spec maintenance answer A2.
+
 ## Run
 
 ```

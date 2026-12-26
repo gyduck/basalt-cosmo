@@ -19,6 +19,7 @@ from typing import Optional
 
 from .api import CoreApi
 from .engine_control import EngineController
+from .engine_manage import EngineManager, FixManager
 from .session import SessionManager
 from .settings_store import SettingsStore
 from .watchdog import Watchdog
@@ -42,6 +43,8 @@ class TephraApp:
             os.path.join(self.data_dir, "auth.json"),
             settings_getter=self.settings.get)
         self.engine = EngineController(self)
+        self.engines = EngineManager(self)
+        self.fixes = FixManager(self)
         self.watchdog = None
         self.last_heartbeat: Optional[float] = None
         self.window_open: Optional[bool] = None
