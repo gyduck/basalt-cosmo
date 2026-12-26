@@ -399,9 +399,102 @@ function baseSnapshot(overrides) {
   check("memory foot degrades with the shared GPU reason",
     textOf(elementsById["mon-vram-foot"]).indexOf("no gpu reported") >= 0 &&
     textOf(elementsById["mon-vram-foot"]).indexOf("\u65e0\u6570\u636e") >= 0);
-  if (failures > 0) {
-    console.log("CONSOLE-RENDER-FAILED " + failures);
-    process.exit(1);
+  // ---- F9-1: overview selection controls ----------------------------------
+  check("the overview carries engine and model selection lists",
+    !!elementsById["ov-engine-list"] && !!elementsById["ov-model-list"]);
+  api.fillEngineSelect({ versions: [
+    { path: "G:/engines/1.0.0", version: "1.0.0", active: false },
+    { path: "G:/engines/9.9.9", version: "9.9.9", active: true },
+  ] });
+  var engineSelectHost = elementsById["ov-engine-list"];
+  check("engine selection lists every installed version",
+    engineSelectHost.children.length === 2);
+  var engineCurrentRow = null;
+  for (var ei = 0; ei < engineSelectHost.children.length; ei++) {
+    if (engineSelectHost.children[ei].className.indexOf("is-current") >= 0) {
+      engineCurrentRow = engineSelectHost.children[ei];
+    }
   }
-  console.log("CONSOLE-RENDER-OK");
+  check("the current engine row is highlighted and badged",
+    !!engineCurrentRow &&
+    textOf(engineCurrentRow).indexOf("\u5f53\u524d") >= 0);
+  api.fillModelSelect([
+    { name: "alpha-model", path: "m/alpha", current: true },
+    { name: "beta-model", path: "m/beta", current: false },
+  ]);
+  var modelSelectHost = elementsById["ov-model-list"];
+  check("model selection highlights only the current package",
+    modelSelectHost.children.length === 2 &&
+    modelSelectHost.children[0].className.indexOf("is-current") >= 0 &&
+    modelSelectHost.children[1].className.indexOf("is-current") < 0);
+
+  // Set-as-current on the engine selection follows the conflict contract:
+  // while the engine runs, a confirmation appears first and acceptance
+  // stops the engine before activating; declining leaves everything as is;
+  // an idle engine activates directly.
+  var calls = [];
+  global.fetch = function (url) {
+    var u = String(url);
+    calls.push(u);
+    // Shape-aware stub: pollState feeds window.COSMO_STATE from /api/state,
+    // so that response must keep the engine phase the flow expects.
+    var body;
+    if (u === "/api/state") {
+      body = { engine: { phase: "loaded", version: "9.9.9" },
+               settings: {}, models: [], machine: {} };
+    } else if (u === "/api/engines") {
+      body = { versions: [], current: null, update: {}, download: null,
+               source: {}, sources: [] };
+    } else if (u === "/api/models") {
+      body = { packages: [], current: null, source: "", dirs: [] };
+    } else {
+      body = { ok: true, message: "done" };
+    }
+    return Promise.resolve({ json: function () {
+      return Promise.resolve(body);
+    } });
+  };
+  var confirmTexts = [];
+  global.window.confirm = function (text) {
+    confirmTexts.push(text);
+    return true;
+  };
+  global.window.COSMO_STATE = { engine: { phase: "loaded" } };
+  api.activateEngineVersion("G:/engines/1.0.0", "ov-engine-select-state");
+  new Promise(function (resolve) { setTimeout(resolve, 40); })
+    .then(function () {
+      check("switching a running engine asks for confirmation",
+        confirmTexts.length === 1 &&
+        confirmTexts[0] === "\u5f15\u64ce\u6b63\u5728\u8fd0\u884c\uff0c"
+          + "\u5207\u6362\u7248\u672c\u9700\u5148\u505c\u6b62\u3002"
+          + "\u505c\u6b62\u5f15\u64ce\u5e76\u5207\u6362\uff1f");
+      check("accepting the dialog stops the engine before activating",
+        calls.length >= 2 && calls[0] === "/api/engine/stop" &&
+        calls[1] === "/api/engines/activate");
+      calls.length = 0;
+      global.window.confirm = function () { return false; };
+      api.activateEngineVersion("G:/engines/1.0.0",
+                                  "ov-engine-select-state");
+      return new Promise(function (resolve) { setTimeout(resolve, 40); });
+    })
+    .then(function () {
+      check("declining the dialog issues no request", calls.length === 0);
+      calls.length = 0;
+      confirmTexts.length = 0;
+      global.window.COSMO_STATE = { engine: { phase: "idle" } };
+      api.activateEngineVersion("G:/engines/1.0.0",
+                                  "ov-engine-select-state");
+      return new Promise(function (resolve) { setTimeout(resolve, 40); });
+    })
+    .then(function () {
+      check("an idle engine activates without a confirmation",
+        confirmTexts.length === 0 && calls.length >= 1 &&
+        calls[0] === "/api/engines/activate");
+      if (failures > 0) {
+        console.log("CONSOLE-RENDER-FAILED " + failures);
+        process.exit(1);
+      }
+      console.log("CONSOLE-RENDER-OK");
+    });
 })()
+

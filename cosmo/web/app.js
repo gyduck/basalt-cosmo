@@ -33,6 +33,7 @@
     }
     if (name === "engines") refreshEngines();
     if (name === "models") refreshModels();
+    if (name === "overview") refreshOverviewSelects();
     if (name === "run") refreshRunPage();
     if (name === "monitor") pollMonitor();
   }
@@ -77,6 +78,126 @@
     $("hw-python").textContent = machine.python || "—";
     $("hw-cpus").textContent = machine.cpus == null
       ? "—" : String(machine.cpus);
+  }
+
+  // ------------------------------------------------- overview selection
+  // Spec section 3: the overview carries the choose-engine and choose-model
+  // controls -- the installed lists from /api/engines and /api/models, each
+  // row offering the existing set-as-current action (activate / pick) and
+  // the current item highlighted. Switching the engine version while the
+  // engine runs follows the established conflict contract: the activate
+  // endpoint answers 409 until the engine stops, so the console asks for
+  // confirmation first and stops the engine on acceptance.
+  var CONFIRM_SWITCH_TEXT = "引擎正在运行，切换版本需先停止。停止引擎并切换？";
+
+  function makeRowButton(text, handler) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.addEventListener("click", handler);
+    return button;
+  }
+
+  function fillEngineSelect(view) {
+    var host = $("ov-engine-list");
+    if (!host) return;
+    host.textContent = "";
+    var versions = (view || {}).versions || [];
+    if (!versions.length) {
+      var empty = document.createElement("li");
+      empty.textContent = "未安装引擎";
+      host.appendChild(empty);
+      return;
+    }
+    for (var i = 0; i < versions.length; i++) {
+      (function (item) {
+        var row = document.createElement("li");
+        row.className = "select-row" + (item.active ? " is-current" : "");
+        var label = document.createElement("span");
+        label.className = "select-row-name";
+        label.textContent = item.version ||
+          String(item.path || "").split(/[\\/]/).filter(Boolean).pop() || "?";
+        row.appendChild(label);
+        if (item.active) {
+          var badge = document.createElement("span");
+          badge.className = "select-row-badge";
+          badge.textContent = "当前";
+          row.appendChild(badge);
+        } else {
+          row.appendChild(makeRowButton("设为当前", function () {
+            activateEngineVersion(item.path, "ov-engine-select-state");
+          }));
+        }
+        host.appendChild(row);
+      })(versions[i]);
+    }
+  }
+
+  function fillModelSelect(packages) {
+    var host = $("ov-model-list");
+    if (!host) return;
+    host.textContent = "";
+    if (!packages || !packages.length) {
+      var empty = document.createElement("li");
+      empty.textContent = "暂无模型";
+      host.appendChild(empty);
+      return;
+    }
+    for (var i = 0; i < packages.length; i++) {
+      (function (item) {
+        var row = document.createElement("li");
+        row.className = "select-row" + (item.current ? " is-current" : "");
+        var label = document.createElement("span");
+        label.className = "select-row-name";
+        label.textContent = item.name;
+        row.appendChild(label);
+        if (item.current) {
+          var badge = document.createElement("span");
+          badge.className = "select-row-badge";
+          badge.textContent = "当前";
+          row.appendChild(badge);
+        } else {
+          row.appendChild(makeRowButton("设为当前", function () {
+            api("POST", "/api/models/pick", { path: item.path })
+              .then(function (result) {
+                stateText("ov-model-select-state", !!(result && result.ok),
+                          result && result.message);
+                refreshOverviewSelects();
+              });
+          }));
+        }
+        host.appendChild(row);
+      })(packages[i]);
+    }
+  }
+
+  function refreshOverviewSelects() {
+    api("GET", "/api/engines").then(fillEngineSelect)
+      .catch(function () { /* the console survives a missed poll */ });
+    api("GET", "/api/models").then(function (view) {
+      fillModelSelect(view.packages || []);
+    }).catch(function () { /* the console survives a missed poll */ });
+  }
+
+  function activateEngineVersion(path, stateHost) {
+    function doActivate() {
+      api("POST", "/api/engines/activate", { path: path })
+        .then(function (result) {
+          stateText(stateHost, !!(result && result.ok),
+                    result && result.message);
+          refreshOverviewSelects();
+          refreshEngines();
+          pollState();
+        });
+    }
+    var engine = (window.COSMO_STATE || {}).engine || {};
+    if (engine.phase === "starting" || engine.phase === "loaded") {
+      var accepted = window.confirm(t(CONFIRM_SWITCH_TEXT));
+      if (!accepted) return;
+      api("POST", "/api/engine/stop").then(doActivate);
+    } else {
+      doActivate();
+    }
   }
 
   function pollState() {
@@ -886,7 +1007,10 @@
         });
       })(pairs[i][0], pairs[i][1]);
     }
-    $("ov-refresh").addEventListener("click", pollState);
+    $("ov-refresh").addEventListener("click", function () {
+      pollState();
+      refreshOverviewSelects();
+    });
   }
 
   // ---------------------------------------------------------------- chat
@@ -1206,6 +1330,9 @@
     renderMonitorCards: renderMonitorCards,
     renderOverview: renderOverview,
     renderRunStats: renderRunStats,
+    fillEngineSelect: fillEngineSelect,
+    fillModelSelect: fillModelSelect,
+    activateEngineVersion: activateEngineVersion,
     setLastChatStats: function (stats) { lastChatStats = stats; },
     cardConditionFor: batteryCondition,
     batteryConditionMet: function () { return batteryConditionMet; },

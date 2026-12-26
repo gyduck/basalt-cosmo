@@ -72,6 +72,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
            "編輯模式：長按卡片可拖曳排序，點 × 隱藏；隱藏的卡片在底部抽屜還原。",
         # --- F8: bottom drawer for hidden cards -------------------------------
         "隐藏卡片": "隱藏卡片", "还原": "還原", "还原此卡片": "還原此卡片",
+        # --- F9: overview selection controls (spec section 3) -----------------
+        "选择引擎": "選擇引擎", "选择模型": "選擇模型", "当前": "當前",
+        "引擎正在运行，切换版本需先停止。停止引擎并切换？":
+            "引擎正在運行，切換版本需先停止。停止引擎並切換？",
     },
     "en": {
         "总览": "Overview", "引擎管理": "Engine Management",
@@ -137,6 +141,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         # --- F8: bottom drawer for hidden cards -------------------------------
         "隐藏卡片": "Hidden cards", "还原": "Restore",
         "还原此卡片": "Restore this card",
+        # --- F9: overview selection controls (spec section 3) -----------------
+        "选择引擎": "Choose engine", "选择模型": "Choose model",
+        "当前": "Current",
+        "引擎正在运行，切换版本需先停止。停止引擎并切换？":
+            "The engine is running; switching versions requires stopping it first. Stop the engine and switch?",
     },
     "ja": {
         "总览": "概要", "引擎管理": "エンジン管理", "模型管理": "モデル管理",
@@ -200,6 +209,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
            "編集モード：カードを長押しでドラッグ並び替え、× で非表示に；非表示のカードは下部ドロワーから復元します。",
         # --- F8: bottom drawer for hidden cards -------------------------------
         "隐藏卡片": "非表示のカード", "还原": "復元", "还原此卡片": "このカードを復元",
+        # --- F9: overview selection controls (spec section 3) -----------------
+        "选择引擎": "エンジンを選択", "选择模型": "モデルを選択",
+        "当前": "現在",
+        "引擎正在运行，切换版本需先停止。停止引擎并切换？":
+            "エンジンは実行中です。バージョンの切り替えにはまず停止が必要です。エンジンを停止して切り替えますか？",
     },
 }
 
