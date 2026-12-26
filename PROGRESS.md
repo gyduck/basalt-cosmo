@@ -35,6 +35,7 @@
 | F6 | 监测图表集成 + 指标归属审计:九卡内容自适应高度(规格 §3 Plan B)、sparkline 接线、图表调色板、i18n 占位(654cd2b);Node harness + tests/test_monitor_charts.py(38de352);/api/hw 与引擎自报指标逐字段归属审计 AUDIT-metric-cards.md(本 checkpoint) | ✅ 完成 | tests/test_monitor_charts.py 6 项通过 + Node 图表 harness(全量 184 项) |
 | F7 | 规格 §3「缺口补齐」条目(审计 AUDIT-metric-cards.md 无展示项逐项落地,b84c0bb/4f452a3/b6cedfa/a6dcbb1/306f236/3248bdc/本 checkpoint):电池卡第十卡(硬件条件隐藏)+ 峰值进 foot + prompt_tps 进运行页 + 概览硬件卡改活(死键复活)+ GPU 显存卡 foot 与温度卡来源标注 + console-render Node harness | ✅ 完成 | tests/test_f7.py 13 项通过 + Node console-render harness + 卡片自定义 harness 增检(全量 197 项) |
 | F8 | 规格 §3「监测卡」+「卡片自定义 = 编辑模式」条目(abce74a/6b4312c/7cf5e79/ab29e9c/fbf07a0/本 checkpoint):十卡尺寸自适应(align-start,弃固定比例/统一行高)+ 编辑模式(自定义卡片按钮态 + 每卡 × 隐藏)+ 长按拖拽排序(350ms,monitor_order 持久化)+ 隐藏卡底部抽屉(还原)+ 旧面板折叠为编辑模式说明条 + 电池卡硬件条件优先;拖拽状态机/抽屉逻辑 node harness,python 侧布局 pin | ✅ 完成 | tests/test_ui_customize.py 30 项通过 + test_monitor_charts.py 8 项通过 + Node 卡片自定义 harness 扩展(全量 212 项) |
+| F9 | 规格 §3「概览」+「引擎与模型管理」条目(049afde/7afdaf5/本 checkpoint):概览加「选择引擎」「选择模型」两控件(已安装列表选当前项,设为当前走 activate/pick,运行中切换 confirm→stop→activate 契约,当前项高亮,四语)+ 合并管理页(导航单入口 #/manage「引擎与模型」,引擎节/模型节全功能迁移,旧 #engines/#models 哈希兼容映射)+ 路由/哈希同步 + 测试适配;后端增 /api/models/download 族与 engine_mirror 源候选 | ✅ 完成 | tests/test_f9.py 17 项通过 + Node console harness 扩展(全量 229 项) |
 
 ## 已完成设计决策(规格未明确处,自行定义并记录)
 
@@ -93,6 +94,15 @@
  (g) 测试:node 卡片自定义 harness 围绕编辑模式契约重写(编辑开关/×/说明条/串行写/硬件管理/拖拽状态机 12 项/抽屉 8 项/优先 1 项);python 侧 pin:监测布局 2 项、编辑模式结构 5 项、拖拽结构 3 项、抽屉结构 4 项、优先 1 项。总数 212(基线 197 + 15)。
  (h) 浏览器端实测(台式无 GPU 无电池机,_live_ui.py 假引擎):十卡呈 5 种不同高度(内容自适应)、align-start、无 aspect-ratio;编辑态 9 卡 × 出现(电池卡无)、非编辑态隐藏;长按拖拽 cpu/temp 换序且 monitor_order 持久化、落子高亮、拖拽中 user-select none、快速移动取消不写;隐藏卡入抽屉(卡名+还原)、编辑开关不影响抽屉、还原复现且抽屉消失、monitor_hidden 跨刷新持久;i18n 往返(en:Done editing / Edit mode… / Hidden cards / Restore,回 zh-CN 无残留;title 属性沿用既有的不译属性惯例)。
 
+30. **F9(规格 §3「概览」+「引擎与模型管理」条目)落地细节**:三项各自独立提交(消息带 F9 条目号;049afde/7afdaf5/本 checkpoint)。
+ (a) 概览选择(F9-1):「选择引擎」「选择模型」为概览页两张列表卡,数据取 /api/engines 与 /api/models;每行 = 版本/模型名 + 「设为当前」按钮(走既有端点 activate/pick),当前项行 is-current 高亮 + 「当前」徽标,当前行不再出按钮。引擎运行中切换沿用既有冲突契约:activate 运行中返 409,故 UI 先弹原生 confirm(源文经 t() 在调用时翻译——原生对话框不在观察器覆盖范围),确认后先 POST /api/engine/stop 再 activate;拒绝不发请求;idle 直接 activate。选择数据在页面显示/动作后/刷新按钮时拉取,不随 2s pollState(避免目录体积反复走盘)。
+ (b) 合并管理页(F9-2):导航单入口 #/manage(「引擎与模型」);PAGES 改六页;LEGACY_PAGES {engines→manage, models→manage} 兼容映射,hashchange 与启动时 normalizeHash 把地址栏改写为 #/manage。引擎节:版本列表行 = 版本名 + 当前/最新徽标 + 环境正常/环境缺失(带 reason)+ 路径·大小 meta 行 + 打开目录/设为当前/修复环境/删除(设为当前同走 confirm 契约);当前引擎卡加「当前引擎」前缀标签;更新源下拉(数据来自 list_versions 新增 sources 字段,变更写 engine_mirror)+ 检查/下载/取消 + 进度行(下载中 1500ms 轮询);zip 导入行保留(placeholder 改「zip 路径」)。模型节:列表行 = 名称 + 当前徽标 + 设为当前;导入行;来源下拉(model_source,huggingface/modelscope);直接下载行(仓库 ID + 文件名 → /api/models/download,完成自动刷新列表);外部工具 h4 + 配置表单(工具 ID/路径/预设/挂载器 → /api/tools/configure)+ 工具列表(资格徽标 + reason)。
+ (c) 后端:engine_manage.active_source() 三级优先 = engine_repo > engine_mirror 命中内置 > 首内置;新增 source_candidates()(候选 + active 标志)供 UI,list_versions 暴露 sources 字段。models_manage 新增 ModelDownloadJob 与 start_download/download_status/cancel_download(urlopen 可注入);source_download_url 为两源公开形态(huggingface resolve/main;modelscope repo 文件 API,modelscope_token 走 Authorization 头)。下载落盘 = models_dirs 首项(无则建 data/models 并注册),包目录名 = repo 路径末段,文件名 = basename(filename)——单文件下载因此成包目录而进入列表/pick 流程;一次一个下载,取消契约同引擎下载。新端点 POST /api/models/download、…/status、…/cancel(§4「模型包管理」族扩展,形态同引擎下载族)。
+ (d) i18n:F9-1 四键(选择引擎/选择模型/当前/确认文本);F9-2 二十四键(合并页标签与状态词);旧「引擎管理」「模型管理」词典键保留为语料(F7 死键惯例)。huggingface/modelscope 为技术标识,入两处完整性白名单(test_i18n + acceptance)而非词典。
+ (e) 测试适配:test_i18n.test_seven_pages_present → test_pages_present_after_the_f9_merge(六页 + 旧 id 消失 + 单入口);tests/test_f9.py 17 项(结构/词典/控制器 pin + 镜像源 + 模型下载单元 + HTTP 端点);console harness 增 F9-1 选择/确认与 F9-2 合并页渲染/旧哈希检查。总数 229(基线 212 + 17)。
+ (f) 自定解释:「沿用确认对话契约」——F9 时仓内无既有原生对话,契约钉为 activate 409 冲突语义的 UI 表达(confirm→stop→activate,拒绝零请求);「一键配置外部工具」实现为单击配置按钮 + 资格列表(tools.py 原意:模型页提供外部工具一键配置入口,资格以 path 存在判定);「镜像可选」以 engine_mirror 键选择内置候选实现(engine_repo 配置源优先,既有行为不变)。
+ (g) 浏览器端实测(台式无 GPU 无电池机,_live_ui.py 假引擎):见 F9-4 提交记录。
+
 ## 规格疑问清单(留给规格维护者)
 
 1. §5 『专家缓存与内存预算系列』未列具体键名。现采用黑盒观察到的键名(`expert_cache`、`peer_reserve_mib`、`resident_budget_gib`、`vram_reserve_mib`、`ram_reserve_mib`、`checkpoint_pool_mib`、`spec`)。是否符合预期?
@@ -109,11 +119,12 @@
 ## 下一会话接续点
 
 - M0–M7 全部完成:129 项测试通过(21+21+17+21+9+17+23),全部已提交。
-- 已知留白(非阻塞):外部工具尚无专属 UI 页(仅 API);对话历史不跨页面重载持久(刷新即新会话);/api/chat 为阻塞式中转,引擎侧 SSE 流式转发未做(§4 契约未要求)。
+- 已知留白(非阻塞):对话历史不跨页面重载持久(刷新即新会话);/api/chat 为阻塞式中转,引擎侧 SSE 流式转发未做(§4 契约未要求)。
 - 已补齐(原留白):/api/web 独立端点(F1);运行页/对话页功能化(F2,含浏览器端实测:表单持久化、生命周期按钮、多轮对话、延迟元信息、汇总条、三语往返)。
 - 收尾四项(F1–F4)全部完成:161 项测试通过,浏览器端实测覆盖运行页/对话页/监测页/语言往返/占位符翻译。
 - F5(fork 线 UI 功能同步)完成:178 项测试通过;浏览器端实测覆盖九卡渲染与降级 reason、面板隐藏/移序/刷新恢复、accent 预设/复位/亮暗主题适配、四语往返(含面板与脚注标签)。设计决策 26 记录实现细节与对 fork 最新形态的一处已知差异(方形卡 vs 自适应高度)。
 - F6(监测图表集成 + 指标归属审计)完成:184 项测试通过(178+6);设计决策 27 记录自适应高度(Plan B)与 sparkline 实现细节,以及 AUDIT-metric-cards.md 审计要点(电池展示回归、prompt_tps 未渲染、三个峰值未消费等);审计建议归属见该文件第 3 节,留待规格维护者或后续任务决定。
 - F7(规格 §3「缺口补齐」)完成:197 项测试通过(184+13);审计无展示项中用户拍板的五项(电池第十卡、三个峰值、prompt_tps、概览硬件卡、显存 foot/温度来源标注)全部落地,死键复活;设计决策 28 记录各项实现细节与 gpus[0] 约定;AUDIT-metric-cards.md 第 3 节建议中余下的 cpu.load(建议维持不配)与 gpus[].source/net.source(无需变更)仍维持现状。浏览器端实测(台式无电池机)覆盖电池缺省隐藏、面板硬件条件行、峰值标签、降级 reason、概览活数据与预填充速度。
 - F8(规格 §3「监测卡」+「卡片自定义 = 编辑模式」)完成:212 项测试通过(197+15);六项(尺寸自适应/编辑模式/长按拖拽/底部抽屉/旧面板折叠/电池硬件优先)各自独立提交;设计决策 29 记录实现细节与电池卡硬件优先的自定解释;浏览器端实测覆盖编辑模式 × 显隐、拖拽换序持久化、抽屉还原、i18n 往返。旧面板上移/下移/隐藏行已移除,说明条承接;「上移/下移」等旧词典键保留为语料。
+- F9(规格 §3「概览」+「引擎与模型管理」条目)完成:229 项测试通过(212+17);概览两选择控件与合并管理页各自独立提交(049afde/7afdaf5/本 checkpoint);设计决策 30 记录实现细节与三处自定解释(确认契约、一键配置语义、镜像选择);旧 #engines/#models 哈希兼容映射与地址栏规范化落地;外部工具配置 UI 入合并页模型节(原「仅 API」留白关闭)。
 - 每里程碑结束:跑全量测试 → git commit(本地)→ 更新本文件。
